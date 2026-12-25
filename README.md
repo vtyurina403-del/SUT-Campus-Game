@@ -1,6 +1,6 @@
 # 又见沈工大
 
-**沈阳工业大学 · 中央校区**　｜　金鳞的个人校园游戏　｜　[下载内测版](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/tag/v1.0.0-beta.1)　·　[玩法手册](玩法与工程说明.md)　·　[作者来信](金鳞的来信.md)
+**沈阳工业大学 · 中央校区**　｜　金鳞的个人校园游戏　｜　[直接试玩](https://vtyurina403-del.github.io/SUT-Campus-Game/)　·　[下载内测版](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/tag/v1.0.0-beta.1)　·　[玩法手册](玩法与工程说明.md)　·　[作者来信](金鳞的来信.md)
 
 ![越过翔源湖，飞向图书馆](docs/lake.jpg)
 
@@ -11,6 +11,8 @@
 这是我凭着对学校的记忆做的游戏。哪段路转错了弯，哪栋楼还差点意思，欢迎告诉我。**让我们一起，补全记忆中的学校。**
 
 ## 选一个版本，回学校逛逛
+
+**[浏览器直接试玩 ↗](https://vtyurina403-del.github.io/SUT-Campus-Game/)**　首次加载约 40 MB，建议使用电脑浏览器或 Wi-Fi。在线试玩的留言只存在当前浏览器。
 
 | 设备 | 下载 | 开始游戏 |
 | --- | --- | --- |
