@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.bin binary
+*.gz binary
+*.mp3 binary
+desktop/LICENSE.txt -text
+desktop/NOTICE.txt -text

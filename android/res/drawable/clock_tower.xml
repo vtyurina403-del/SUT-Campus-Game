@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same clock tower and lantern colours as the Windows icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="#0B1F38" android:pathData="M52,2H204Q254,2 254,52V204Q254,254 204,254H52Q2,254 2,204V52Q2,2 52,2Z" />
+    <path android:fillColor="#124E60" android:pathData="M52,9H204Q247,9 247,52V187H9V52Q9,9 52,9Z" />
+    <path android:fillColor="#0FA99D" android:pathData="M29,145H227V210H29Z" />
+    <path android:fillColor="#34DBBF" android:pathData="M26,136H230V148H26Z" />
+    <path android:fillColor="#0B1F38" android:pathData="M38,159H50V202H38ZM58,159H70V202H58ZM186,159H198V202H186ZM206,159H218V202H206ZM70,81H186V212H70Z" />
+    <path android:fillColor="#34DBBF" android:pathData="M78,72H178V213H78Z" />
+    <path android:fillColor="#0FA99D" android:pathData="M151,72H178V213H151Z" />
+    <path android:fillColor="#124E60" android:pathData="M88,80H168V212H88Z" />
+    <path android:fillColor="#FDF3D1" android:pathData="M97,163H109V210H97ZM122,163H134V210H122ZM147,163H159V210H147ZM37,209H219V218H37Z" />
+    <path android:fillColor="#FFBD45" android:pathData="M78,145H178V155H78ZM83,36H173V48H83ZM209,67L215,85L231,91L215,97L209,115L203,97L187,91L203,85Z" />
+    <path android:fillColor="#0FA99D" android:pathData="M74,58H182V70H74Z" />
+    <path android:fillColor="#FDF3D1" android:pathData="M66,48H190V60H66Z" />
+    <path android:fillColor="#FDF3D1" android:strokeColor="#0B1F38" android:strokeWidth="7"
+        android:pathData="M86.5,110a41.5,41.5 0,1 0,83 0a41.5,41.5 0,1 0,-83 0Z" />
+    <path android:strokeColor="#0B1F38" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M128,86V110L146,119" />
+    <path android:fillColor="#FF854B" android:pathData="M122,110a6,6 0,1 0,12 0a6,6 0,1 0,-12 0Z" />
+</vector>

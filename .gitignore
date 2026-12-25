@@ -1,0 +1,32 @@
+# Local builds and test outputs
+/*.html
+*.msi
+*.exe
+*.dll
+*.zip
+*.apk
+*.idsig
+*.mp4
+*.log
+*.py[cod]
+__pycache__/
+checks/
+node_modules/
+*.sqlite*
+*.db*
+*.nupkg
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+# Private credentials
+.env*
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+password.txt
+local.properties
+/public/
