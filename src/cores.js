@@ -213,7 +213,7 @@ const cores=(()=>{
   const m=new T.Mesh(g,rubble);m.userData.core=true;m.name='破口 · 断面';
   m.receiveShadow=true;m.matrixAutoUpdate=false;
   m.userData.owners=Array.from(sitesHit);m.userData.cut=cut;
-  scene.add(m);caps.push(m)
+  indexTile(m);scene.add(m);caps.push(m)
  }
  // Retire both the draw call and the raycast, even for bowls originally
  // straddling two buildings. A neighbour keeps only its own surviving face.
@@ -228,7 +228,11 @@ const cores=(()=>{
   }
  }
  function intersect(ray,hits){
-  for(const m of caps)if(ray.ray.intersectsSphere(m.geometry.boundingSphere))m.raycast(ray,hits)
+  for(const m of caps){
+   const {center,radius}=m.geometry.boundingSphere;
+   if(ray.ray.origin.distanceToSquared(center)>(ray.far+radius)**2)continue;
+   if(ray.ray.intersectsSphere(m.geometry.boundingSphere))m.raycast(ray,hits)
+  }
  }
  const tasks=[],history=[],retire=[];
  let lastHit=null,showUntil=0;

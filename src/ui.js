@@ -2,7 +2,7 @@
 const ui={},slots=['rpg','c4','plane','tank','ifv','salvo'];
 // Resolve the locale while loading so the first hit doesn't pay its setup cost.
 const formatScore=new Intl.NumberFormat('en-US').format;
-let toastUntil=0,awardUntil=0,stickId;
+let toastUntil=0,awardUntil=0;
 function announce(text,seconds=1.6){
  ui.toast.textContent=text;toastUntil=now+seconds
 }
@@ -13,11 +13,11 @@ function popScore(gain,chain,won){
  awardUntil=now+(won?2:1.25);
  ui.award.animate([{scale:'.6',opacity:.25},{scale:'1.15',opacity:1,offset:.5},{scale:'1'}],{duration:290})
 }
-function resetUI(){awardUntil=toastUntil=0}
-let locked=false,relativeFallback=false;
+function resetUI(){awardUntil=toastUntil=0;lastMap=-1}
+let locked=false,relativeFallback=false,lookSpeed=1;
 function releaseInput(){
- keys.clear();drag=null;fireHeld=aimHeld=false;stickId=null;
- touchLift=joyX=joyY=0;cancelPlant();$('#joystick i').style.transform=''
+ keys.clear();thumbs.reset();fireHeld=aimHeld=false;
+ cancelPlant()
 }
 function capture(){
  if(coarse||paused||locked)return;
@@ -50,7 +50,8 @@ function toggleAudio(){
 }
 function lookAround(dx,dy,speed){
  if(paused||busy()||plant||phone)return;
- const factor=speed*(1-zoom*.53);
+ if(onWheels())lookUntil=now+1.2;
+ const factor=speed*lookSpeed*(1-zoom*.53);
  if(inAir()){
   heading+=dx*factor*.68;planeLook=clamp(planeLook-dy*factor*.65,-.19,.25)
  }else{
@@ -100,6 +101,7 @@ function bindControls(){
   if(paused||e.ctrlKey&&!inAir())return;
   keys.add(k);
   if(k.startsWith('Control')&&inAir()&&!desktop)announce('浏览器中请用 C 下降，避免 Ctrl + W 关闭页面',2.8);
+  if(k==='KeyX')togglePerspective();
   if(k==='KeyB')toggleAudio();
   if(k==='KeyG')quest.align();
   if(k==='KeyV')rescuePlayer();
@@ -122,6 +124,7 @@ function bindControls(){
   if(e.button===2)scopeStart()
  };
  document.addEventListener('mouseup',e=>{
+  if(e.sourceCapabilities?.firesTouchEvents)return;
   if(e.button===0)fireEnd();
   if(e.button===2)aimHeld=false
  });
@@ -131,19 +134,6 @@ function bindControls(){
  document.addEventListener('mousemove',e=>{
   if(locked||relativeFallback&&e.target===canvas)lookAround(e.movementX,e.movementY,.00285)
  });
- canvas.onpointerdown=e=>{
-  if(e.pointerType==='mouse'||paused||busy()||drag)return;
-  e.preventDefault();canvas.setPointerCapture(e.pointerId);
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY}
- };
- canvas.onpointermove=e=>{
-  if(drag?.id!==e.pointerId)return;
-  lookAround(drag.x-e.clientX,drag.y-e.clientY,.0061);
-  drag.x=e.clientX;drag.y=e.clientY
- };
- canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-  if(drag?.id===e.pointerId)drag=null
- };
  canvas.addEventListener('wheel',e=>{
   e.preventDefault();if(onFoot()&&!paused)arm=clamp(arm+e.deltaY*.003,3.6,9)
  },{passive:false})
@@ -157,6 +147,7 @@ function portraits(){
  const render=new T.WebGLRenderer({alpha:true,antialias:true});render.setSize(270,300);
  const cards=[...ui.crew.children];
  function select(id){
+  for(const item of ui.quickCrew.children)item.setAttribute("aria-pressed",item.dataset.pilot===id);
   cards.forEach(el=>{
    const selected=el.dataset.pilot===id;
    el.setAttribute('aria-pressed',selected);
@@ -168,23 +159,46 @@ function portraits(){
   studio.add(model.root);model.animate(0,0,true,'idle',0,0);
   render.render(studio,lens);el.firstChild.src=render.domElement.toDataURL();
   studio.remove(model.root);
-  el.onclick=()=>{setPilot(id);select(id);sound.play('click',.6);renderGame(0)}
+  const pick=()=>{setPilot(id);select(id);sound.play('click',.6);ui.quickCrew.hidden=true;renderGame(0)};
+  el.onclick=pick;
+  if(coarse){
+   const button=document.createElement('button');
+   button.dataset.pilot=id;button.onclick=pick;
+   const label=document.createElement('span');label.textContent=pilots[id];
+   button.append(el.firstChild.cloneNode(),label);ui.quickCrew.append(button)
+  }
  }
  select(skin);render.dispose()
 }
-function holdButton(el,on,off){
- let id=null;
- el.onpointerdown=e=>{
-  if(id!==null||busy())return;
-  e.preventDefault();el.setPointerCapture(e.pointerId);id=e.pointerId;on()
+function preferences(){
+ const sensitivity=()=>{
+  lookSpeed=ui.sensitivity.valueAsNumber/100;
+  ui.lookSpeed.value=ui.sensitivity.value+'%'
  };
- el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
-  if(id===e.pointerId){id=null;off()}
+ function qualityMode(smooth){
+  smoothGraphics=smooth;
+  ui.graphics.textContent=smooth?'画质　流畅':'画质　自动';
+  ui.graphics.setAttribute('aria-pressed',smooth);
+  const scale=smooth?.86:fullQuality;
+  if(quality!==scale){quality=scale;resize()}
+  fastWindows=frames=sampleTime=0
+ }
+ try{
+  ui.sensitivity.value=localStorage.getItem('sut.look')||'100';
+  qualityMode(localStorage.getItem('sut.graphics')==='smooth')
+ }catch{}
+ sensitivity();
+ ui.sensitivity.oninput=()=>{
+  sensitivity();try{localStorage.setItem('sut.look',ui.sensitivity.value)}catch{}
+ };
+ ui.graphics.onclick=()=>{
+  qualityMode(!smoothGraphics);
+  try{localStorage.setItem('sut.graphics',smoothGraphics?'smooth':'auto')}catch{}
  }
 }
 function initUI(){
  document.querySelectorAll('[id]').forEach(node=>ui[node.id]=node);
- portraits();quest.bind();campusMap.init();
+ preferences();portraits();quest.bind();campusMap.init();
  ui.payload.onclick=switchPayload;
  ui.journalClose.onclick=resume;
  const photos=ui.memoryPhoto.querySelectorAll('img');
@@ -220,26 +234,19 @@ function initUI(){
  const musicLabel=()=>ui.music.textContent='背景音乐　'+(sound.music?'开':'关');
  ui.music.onclick=()=>{sound.toggleMusic();musicLabel()};musicLabel();ui.downKey.textContent=desktop?"Ctrl / C":"C";
  for(const id of slots)ui[id].onclick=()=>choose(id);
- ui.pause.onclick=ui.avatar.onclick=()=>setPause(true);ui.resume.onclick=resume;
+ ui.pause.onclick=()=>setPause(true);ui.resume.onclick=resume;
+ ui.avatar.onclick=()=>{
+  if(!coarse){setPause(true);return}
+  ui.quickCrew.hidden=!ui.quickCrew.hidden
+ };
+ document.addEventListener('pointerdown',e=>{
+  if(!ui.quickCrew.hidden&&!e.target.closest('#quickCrew,#avatar'))ui.quickCrew.hidden=true
+ },true);
  ui.reset.onclick=()=>{clearPlay();capture()};ui.restart.onclick=clearPlay;ui.day.onclick=switchTime;
  ui.dial.onclick=()=>phone?phone=false:handset();ui.connect.onclick=dial;
  ui.jump.onclick=jump;ui.audio.onclick=toggleAudio;ui.interact.onclick=interact;
- holdButton(ui.fire,fireStart,fireEnd);
- holdButton(ui.scope,scopeStart,()=>aimHeld=false);
- holdButton(ui.rise,()=>touchLift=1,()=>touchLift=0);
- holdButton(ui.lower,()=>touchLift=-1,()=>touchLift=0);
- function stick(e){
-  if(stickId!==e.pointerId)return;
-  const r=ui.joystick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
-  const size=r.width*.31,scale=1/max(size,hypot(x,y));
-  joyX=x*scale;joyY=-y*scale;
-  $('#joystick i').style.transform='translate('+joyX*size+'px,'+(-joyY*size)+'px)'
- }
- ui.joystick.onpointerdown=e=>{stickId=e.pointerId;ui.joystick.setPointerCapture(stickId);stick(e)};
- ui.joystick.onpointermove=stick;
- ui.joystick.onlostpointercapture=ui.joystick.onpointercancel=ui.joystick.onpointerup=e=>{
-  if(stickId!==e.pointerId)return;stickId=null;joyX=joyY=0;$('#joystick i').style.transform=''
- };
+ ui.perspective.onclick=togglePerspective;
+ thumbs.bind();
  for(let i=0;i<MAX_PINS;i++){
   const el=document.createElement('div');el.className='pin';ui.pins.append(el)
  }
@@ -272,9 +279,20 @@ function pin(node,position,offset=0){
  node.hidden=abs(v.x)>1||abs(v.y)>1||abs(v.z)>1;
  node.style.left=(1+v.x)*50+'%';node.style.top=((1-v.y)*innerHeight*.5-offset)+'px'
 }
-let hintKey='';
+let hintKey='',lastMap=-1,mapMode='',lastPerspective;
+function writeText(node,value){
+ const str=String(value);
+ if(node.textContent!==str)node.textContent=str
+}
 function paintUI(){
+ thumbs.update();
  if(clean)return;
+ if(lastPerspective!==firstPerson){
+  lastPerspective=firstPerson;
+  ui.perspective.setAttribute('aria-pressed',firstPerson);
+  ui.perspective.setAttribute('aria-label',firstPerson?'切换至第三人称':'切换至第一人称');
+  ui.perspective.title=(firstPerson?'切换至第三人称':'切换至第一人称')+' (X)'
+ }
  quest.paint();cores.meter();
  const armed=mode==='salvo';
  const wait=max(0,armor.launcher.loaded-now);
@@ -285,11 +303,11 @@ function paintUI(){
  ui.hud.classList.toggle('film',busy());ui.hud.classList.toggle('ads',zoom>.6&&!busy());
  ui.toast.hidden=now>=toastUntil;ui.award.hidden=now>=awardUntil;
  ui.award.style.opacity=clamp((awardUntil-now)*4,0,1);
- ui.score.textContent=String(score).padStart(6,'0');
+ writeText(ui.score,String(score).padStart(6,'0'));
  const stars=ui.mission.querySelectorAll('svg');
  ['rpg','c4','nuke','tank','ifv','salvo'].forEach((id,i)=>stars[i].classList.toggle('lit',completed.has(id)));
- ui.mission.firstElementChild.textContent=completed.size===6?'挑战达成':'全能挑战';
- ui.count.textContent=n;
+ writeText(ui.mission.firstElementChild,completed.size===6?'挑战达成':'全能挑战');
+ writeText(ui.count,n);
  ui.c4.title='已安装 '+n+' 枚 · 不限数量';
  for(const id of slots){
   const btn=ui[id];
@@ -297,17 +315,17 @@ function paintUI(){
   const left=id==='salvo'?wait:id==='plane'?airReady-now:id===mode?readyAt-now:0;
   btn.lastElementChild.style.transform='scaleX('+clamp(left/(id==='salvo'?salvoDelay:id==='plane'?loadTime[airMode]:reloadTime()),0,1)+')'
  }
- ui.fire.lastElementChild.textContent=armed?(wait?reload:battery.repeating?'连发':'发射'):air?(airReady>now?(airReady-now).toFixed(1)+'s':airMode==='nuke'?'投弹':'发射'):phone?'拨号':mode==='c4'?'安装':'发射';
+ writeText(ui.fire.lastElementChild,armed?(wait?reload:battery.repeating?'连发':'发射'):air?(airReady>now?(airReady-now).toFixed(1)+'s':airMode==='nuke'?'投弹':'发射'):phone?'拨号':mode==='c4'?'安装':'发射');
  // Keep pointer capture while reloading so release and cancel always arrive.
  ui.fire.disabled=busy()||air&&airReady>now;
  ui.jump.hidden=!onFoot()||phone;ui.dial.hidden=!onFoot()||!n||!!plant;
- ui.dial.lastElementChild.textContent=phone?'收起':'手机';
+ writeText(ui.dial.lastElementChild,phone?'收起':'手机');
  ui.scope.hidden=air||phone||mode==='c4';
  const byBoard=onFoot()&&!recover&&!near;
  const readWall=byBoard&&signs.nearWall(player),readLetter=byBoard&&letter.near(player);
  const pet=onFoot()&&!recover&&!near&&life.near(player);
  ui.interact.hidden=phone||!!plant||onFoot()&&!near&&!recover&&!pet&&!readLetter&&!readWall;
- ui.interact.textContent=readWall?'留言':readLetter?'读信':air?'落地':car?'下车':near?'上车':pet?'互动':'回收';
+ writeText(ui.interact,readWall?'留言':readLetter?'读信':air?'落地':car?'下车':near?'上车':pet?'互动':'回收');
  ui.lower.hidden=ui.rise.hidden=!air;
  ui.install.hidden=!plant;
  if(plant){
@@ -323,21 +341,21 @@ function paintUI(){
   ui.connect.disabled=!!calling
  }
  ui.airInfo.hidden=!(air||car)||busy();
- if(air||car)ui.airInfo.textContent=air?round(throttle*3.6)+' km/h　↑ '+round(jet.z)+' m':
-  (armed?'喀秋莎':mode==='tank'?'坦克':'步战车')+'　'+round(abs(armor.active.speed)*3.6)+' km/h';
+ if(air||car)writeText(ui.airInfo,air?round(throttle*3.6)+' km/h　↑ '+round(jet.z)+' m':
+  (armed?'喀秋莎':mode==='tank'?'坦克':'步战车')+'　'+round(abs(armor.active.speed)*3.6)+' km/h');
  ui.salvoInfo.hidden=!armed;
  if(armed){
   ui.salvoInfo.classList.toggle('cooling',!!wait);
-  ui.rounds.textContent=wait?'装填 '+reload:(battery.repeating?'连发':'点射')+'　'+battery.remaining+' / 100';
+  writeText(ui.rounds,wait?'装填 '+reload:(battery.repeating?'连发':'点射')+'　'+battery.remaining+' / 100');
   ui.roundFill.style.transform='scaleX('+(wait?1-wait/salvoDelay:battery.remaining/100)+')'
  }
  ui.payload.hidden=!air;
  if(air){
   const title=airMode==='nuke'?'核弹':'对地导弹';
-  ui.payload.querySelector('span').textContent=title;
+  writeText(ui.payload.querySelector('span'),title);
   ui.payload.classList.toggle('heavy',airMode==='nuke');
   ui.payload.lastElementChild.style.transform='scaleX('+clamp(1-(airReady-now)/loadTime[airMode],0,1)+')';
-  ui.landing.firstElementChild.textContent=airReady>now?'装填 '+(airReady-now).toFixed(1)+' s':title+'落点'
+  writeText(ui.landing.firstElementChild,airReady>now?'装填 '+(airReady-now).toFixed(1)+' s':title+'落点')
  }
  ui.reticle.hidden=air||busy()||phone||!!plant;
  ui.landing.hidden=true;if(air)pin(ui.landing,dropPoint);
@@ -348,14 +366,14 @@ function paintUI(){
   if(idx<n&&!air){pin(el,charges[idx].mesh.position,38);el.textContent='C4 · '+(idx+1)}
  }
  const key=mode+airMode+readWall+readLetter+pet+!!n+free+near+phone+!!plant+recover;
- ui.hint.hidden=busy()||!!plant;
+ ui.hint.hidden=busy()||!!plant||coarse&&mode!=='c4'&&!phone;
  if(hintKey!==key){
   hintKey=key;
   let msg;
   if(armed)msg=coarse?'滑动瞄准　轻点单发　按住连发':free?'<b>点击画面</b> 接管鼠标　<b>F</b> 下车':'<b>WASD</b> 驾驶　<b>右键</b> 瞄准　<b>左键</b> 轻点单发 / 按住连发　<b>F</b> 下车';
   else if(readWall&&!plant&&!phone)msg=coarse?'点留言，打开时光留言墙':'<b>F</b> 打开时光留言墙';
   else if(readLetter&&!plant&&!phone)msg=coarse?'点读信，看看金鳞的来信':'<b>F</b> 阅读金鳞的来信';
-  else if(coarse)msg=phone?'点绿色听筒拨号':air?'摇杆驾驶　点载荷切换':car?'摇杆驾驶　滑动瞄准　按住发射':
+  else if(coarse)msg=phone?'点绿色听筒拨号':air?'方向键驾驶　点载荷切换':car?'方向键驾驶　滑动瞄准':
    mode==='c4'?'长按安装　点手机拨号':'摇杆移动　滑动转向　按住发射';
   else if(free)msg='<b>点击画面</b> 接管鼠标　<b>Tab</b> 选角色';
   else if(phone)msg='<b>左键 / E</b> 拨号　<b>右键</b> 收起';
@@ -367,6 +385,9 @@ function paintUI(){
   else msg='<b>WASD</b> 移动　<b>右键</b> 瞄准　<b>左键</b> 发射　<b>Tab</b> 菜单';
   ui.hint.innerHTML=msg
  }
- mapDraw()
+ // Radar is a small 2D overlay. Keep aiming and movement at full render rate.
+ if(!busy()&&(mapMode!==mode||now<lastMap||now-lastMap>=1/(air?24:18))){
+  mapDraw();lastMap=now;mapMode=mode
+ }
 }
 init().catch(fatal);

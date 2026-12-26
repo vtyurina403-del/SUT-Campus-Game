@@ -92,7 +92,12 @@
  </section>
  <div id="beacon" hidden><i></i><b></b></div>
  <div id="prize" hidden></div>
+ <div id="quickCrew" hidden aria-label="切换角色"></div>
  <div id="tools">
+  <button id="perspective" title="切换视角 (X)" aria-label="切换至第一人称" aria-pressed="false">
+   <svg viewBox="0 0 32 26" aria-hidden="true"><path d="M2 18V8q0-2 2-2h5l3-4h8l3 4h5q2 0 2 2v10q0 5-5 5H7q-5 0-5-5Z"/><circle cx="16" cy="14" r="5.3"/></svg>
+   <span>视角</span>
+  </button>
   <button id="restart" title="复原校园 (R)" aria-label="复原校园"><svg viewBox="0 0 24 24"><path d="M4 11a8.5 8.5 0 1 1 1.7 7M4 4v7h7"/></svg></button>
   <button id="audio" title="音效 (B)" aria-label="切换音效"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path id="waves" d="M17 9q3 3 0 6M20 5q6 7 0 14"/></svg></button>
   <button id="pause" title="暂停与操作说明 (Esc)" aria-label="暂停与操作说明"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4.7"/></svg></button>
@@ -113,7 +118,14 @@
  <div id="salvoInfo" hidden><b id="rounds"></b><div><i id="roundFill"></i></div></div>
  <div id="integrity" hidden><div><strong id="siteTitle"></strong><span>完整度 <b id="condition"></b></span></div><div class="rail"><i id="remaining"></i></div></div>
  <div id="demolished" role="status" hidden></div><div id="radar" title="点击打开地图"><button id="openMap" type="button" aria-label="打开大地图"><b>M</b> 地图</button><canvas id="map" width="340" height="340"></canvas><span>N</span></div>
- <div id="joystick"><i></i></div>
+ <div id="joystick" aria-label="移动摇杆"><i></i></div>
+ <div id="drivePad" role="group" aria-label="驾驶方向键" hidden>
+  <button id="driveForward" data-dir="forward" aria-label="前进或加速"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 20 16 7l11 13-11-4Z"/><path d="m9 24 7-3 7 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+  <button id="driveLeft" data-dir="left" aria-label="向左转"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 20 16 7l11 13-11-4Z"/><path d="m9 24 7-3 7 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+  <button id="driveRight" data-dir="right" aria-label="向右转"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 20 16 7l11 13-11-4Z"/><path d="m9 24 7-3 7 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+  <button id="driveBack" data-dir="back" aria-label="倒车或减速"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 20 16 7l11 13-11-4Z"/><path d="m9 24 7-3 7 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+  <i aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="16" cy="16" r="13"/><path d="M4 13h24M16 14v14M4 14q11 1 12 14 1-13 12-14"/></svg></i>
+ </div>
  <section id="dock">
   <div id="hint"></div>
   <div id="slots">
@@ -192,6 +204,12 @@
    <button data-pilot="ace"><img alt=""><b>赤翼</b><small>复古飞行员</small></button>
    <button data-pilot="cat"><img alt=""><b>爆米猫</b><small>经典橘猫</small></button>
   </section>
+  <div id="preferences">
+   <button id="graphics" type="button" aria-pressed="false">画质　自动</button>
+   <label for="sensitivity">视角灵敏度</label>
+   <input type="range" id="sensitivity" min="50" max="160" step="5" value="100">
+   <output id="lookSpeed" for="sensitivity">100%</output>
+  </div>
   <div class="extras desktop">
    <p><b>步行</b> WASD 移动　Shift 跑　空格跳　右键瞄准　左键发射</p>
    <p><b>装置</b> 2 选 C4　长按安装　E 拿手机　再按 E 拨号</p>
@@ -199,10 +217,10 @@
    <p><b>火力</b> 6 喀秋莎　100 发　轻点单发　按住连发　松开即停</p>
    <p><b>空中</b> Q 切换对地导弹和核弹　空格升　<span id="downKey">C</span> 降　F 落地</p>
    <p><b>交互</b> F 上下车、抚摸或回收　Tab 读信、留言</p>
-   <p><b>主线</b> J 查看任务和成就　G 朝向目标　V 脱困</p>
+   <p><b>主线</b> J 查看任务和成就　G 朝向目标　V 脱困　X 切视角</p>
    <p><b>其他</b> 1 切回 RPG　T 昼夜　B 声音　H 隐藏　R 复原</p>
   </div>
-  <div class="extras mobile">摇杆控制移动或驾驶，滑动画面转向。点底部装备切换。长按安装 C4，点电话，再点绿色听筒拨出。靠近载具可点交互上下车。喀秋莎轻点单发，长按连发，松开即停。轰炸机点载荷按钮切换对地导弹和核弹。</div>
+  <div class="extras mobile">左下滑动移动，推到底奔跑。右手滑动转视角，按住发射也能拖动瞄准。点头像换人，点相机切换第一、第三人称。驾驶时用四向键，斜按可边走边转。喀秋莎轻点单发、按住连发。长按安装 C4，点手机拨号。飞机点载荷切弹。</div>
   </div>
   <details id="logbook" hidden><summary id="logTitle"></summary><div id="logNames"></div></details>
   </article>

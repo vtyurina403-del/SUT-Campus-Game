@@ -43,6 +43,12 @@ internal static class FlightCheck
         await Key(core, "Digit3", "3", 51, true, false);
         await Key(core, "Digit3", "3", 51, false, false);
         await Verify(core, "mode==='plane'");
+        await Key(core, "KeyX", "x", 88, true, false);
+        await Key(core, "KeyX", "x", 88, false, false);
+        await Verify(core, "firstPerson && !plane.root.visible && mode==='plane'");
+        await Key(core, "KeyX", "x", 88, true, false);
+        await Key(core, "KeyX", "x", 88, false, false);
+        await Verify(core, "!firstPerson && plane.root.visible && mode==='plane'");
         await Key(core, "KeyW", "w", 87, true, false);
         await Verify(core, "keys.has('KeyW') && throttle>45 && jet.z===128");
         await Key(core, "KeyW", "w", 87, false, false);

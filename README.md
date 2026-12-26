@@ -1,6 +1,6 @@
 # 又见沈工大
 
-**沈阳工业大学 · 中央校区**　｜　金鳞的个人校园游戏　｜　[直接试玩](https://vtyurina403-del.github.io/SUT-Campus-Game/)　·　[下载内测版](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/tag/v1.0.0-beta.1)　·　[玩法手册](玩法与工程说明.md)　·　[作者来信](金鳞的来信.md)
+**沈阳工业大学 · 中央校区**　｜　金鳞的个人校园游戏　｜　[直接试玩](https://vtyurina403-del.github.io/SUT-Campus-Game/)　·　[下载内测版](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/tag/v1.0.1-beta.2)　·　[玩法手册](玩法与工程说明.md)　·　[作者来信](金鳞的来信.md)
 
 ![越过翔源湖，飞向图书馆](docs/lake.jpg)
 
@@ -16,12 +16,13 @@
 
 | 设备 | 下载 | 开始游戏 |
 | --- | --- | --- |
-| Windows 64 位 | [安装包 MSI](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/download/v1.0.0-beta.1/SUT-Campus-Game-Windows-x64.msi) | 双击安装，在开始菜单搜索「又见沈工大」 |
-| Windows 64 位 | [免安装 ZIP](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/download/v1.0.0-beta.1/SUT-Campus-Game-Windows-x64.zip) | 完整解压，双击「又见沈工大.exe」 |
-| Android 8.0 及以上 | [横屏版 APK](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/download/v1.0.0-beta.1/SUT-Campus-Game-Android.apk) | 下载安装，横过手机，左手移动、右手转向 |
-| 电脑浏览器 | [离线单文件 HTML](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/download/v1.0.0-beta.1/SUT-Campus-Game.html) | 下载后用开启硬件加速的 Chrome 或 Edge 打开 |
+| Windows 64 位 | [单文件安装包 EXE](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/download/v1.0.1-beta.2/SUT-Campus-Game-Windows-x64.exe) | 下载后双击，按中文向导检查环境并安装 |
+| Windows 64 位 | [安装包 MSI](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/download/v1.0.1-beta.2/SUT-Campus-Game-Windows-x64.msi) | 双击安装，在开始菜单搜索「又见沈工大」 |
+| Windows 64 位 | [免安装 ZIP](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/download/v1.0.1-beta.2/SUT-Campus-Game-Windows-x64.zip) | 完整解压，双击「又见沈工大.exe」 |
+| Android 8.0 及以上 | [横屏版 APK](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/download/v1.0.1-beta.2/SUT-Campus-Game-Android.apk) | 下载安装，横过手机，左手移动、右手转向 |
+| 电脑浏览器 | [离线单文件 HTML](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/download/v1.0.1-beta.2/SUT-Campus-Game.html) | 下载后用开启硬件加速的 Chrome 或 Edge 打开 |
 
-Windows 版需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) 和 .NET Framework 4.6.2 或更高版本。安装包和启动器尚未做代码签名。请从本仓库的 [发布页](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/tag/v1.0.0-beta.1) 下载，可用 [SHA-256 校验值](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/download/v1.0.0-beta.1/SHA256SUMS.txt) 核对文件。
+Windows 版需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) 和 .NET Framework 4.6.2 或更高版本。安装包和启动器尚未做代码签名。请从本仓库的 [发布页](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/tag/v1.0.1-beta.2) 下载，可用 [SHA-256 校验值](https://github.com/vtyurina403-del/SUT-Campus-Game/releases/download/v1.0.1-beta.2/SHA256SUMS.txt) 核对文件。
 
 安卓端需要支持 WebGL 2 的系统 WebView。APK 不申请联网权限，安装后可以离线玩。各端的存档和时光留言墙默认保存在本机，换设备不会自动同步。卸载手机应用或清理数据前请留意。
 
@@ -33,6 +34,9 @@ Windows 版需要 [WebView2](https://developer.microsoft.com/microsoft-edge/webv
 - 按 **J** 查看任务，也可以切成自由漫游。按 **M** 打开地图，点选落脚点并确认传送。
 - 按 **3** 飞过校园，空格上升、**C** 下降、**F** 落地。按 **4 / 5 / 6** 召唤地面载具。
 - 按 **T** 切换昼夜，**R** 原地复原校园。按 **Tab** 打开菜单，在「时光留言墙」给未来的自己写张明信片。
+- 电脑按 **X**，手机点右上角**相机**，步行、驾车和飞行都能随时切换第一、第三人称。
+- 横屏手机上，左下拖动摇杆，右手滑动转视角。驾驶时用四向键，斜按可同时加速和转弯。按住发射键也可以拖动瞄准，点左上角头像换人。
+- 在菜单「角色与操作」里调节视角灵敏度。如果连发或飞行时画面不够流畅，点「画质」切到「流畅」。
 
 游戏里的破坏只作用于可复原的虚拟模型。这是同学个人创作，和学校官方无关。
 
@@ -69,6 +73,8 @@ node test/new-story.cjs
 node test/journal.cjs
 node test/phone-landscape.cjs
 node test/salvo-touch.cjs
+node test/thumbs.cjs
+node test/perspective.cjs
 ```
 
 更多场景见 `test/`。测试飞行时先运行 `node test/perf-flight.cjs`，再运行 `node test/flight-realtime.cjs`。

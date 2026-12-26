@@ -1,15 +1,17 @@
-"""Build and verify a per-user MSI without running any installation actions."""
+"""Build and verify the per-user MSI and standalone Chinese setup wizard."""
 from ctypes import (WinDLL, byref, create_string_buffer, create_unicode_buffer,
                     c_uint, c_void_p)
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import hashlib
+import os
 import shutil
 import subprocess
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "又见沈工大"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 FAMILY = uuid.UUID("ba53ef14-e131-46f8-b348-ecc66b11c141")
 msi = WinDLL("msi.dll")
 
@@ -81,11 +83,14 @@ def build(work, path, entries):
             ("ProductCode", guid(VERSION)), ("UpgradeCode", family),
             ("ProductLanguage", 2052), ("ProductName", NAME),
             ("ProductVersion", VERSION), ("Manufacturer", "金鳞"),
-            ("ARPNOMODIFY", 1), ("SecureCustomProperties", "OLDGAME")
+            ("ARPNOMODIFY", 1), ("SecureCustomProperties", "OLDGAME;NEWERGAME")
         ])
         add("Upgrade", "UpgradeCode VersionMin VersionMax Language Attributes Remove ActionProperty",
             "s38 S20 S20 S255 i4 S255 s72", "UpgradeCode VersionMin VersionMax Language Attributes",
-            [(family, "", VERSION, "", 1, "", "OLDGAME")])
+            [(family, "", VERSION, "", 1, "", "OLDGAME"),
+             (family, VERSION, "", "", 2, "", "NEWERGAME")])
+        add("LaunchCondition", "Condition Description", "s255 l255", "Condition",
+            [("Installed OR NOT NEWERGAME", "已安装更新的版本，请从开始菜单打开游戏。")])
         add("Directory", "Directory Directory_Parent DefaultDir", "s72 S72 l255", "Directory", [
             ("TARGETDIR", "", "SourceDir"), ("LocalAppDataFolder", "TARGETDIR", "."),
             ("ProgramMenuFolder", "TARGETDIR", "."), ("Programs", "LocalAppDataFolder", "Programs"),
@@ -114,7 +119,8 @@ def build(work, path, entries):
             [("StartGame", "ProgramMenuFolder", "SUTGAME|" + NAME, "GameExe", "[#GameExe]",
               "", NAME, "", "", "", 1, "INSTALLDIR")])
         execute = [
-            ("FindRelatedProducts", 25), ("CostInitialize", 800), ("FileCost", 900),
+            ("FindRelatedProducts", 25), ("LaunchConditions", 100),
+            ("CostInitialize", 800), ("FileCost", 900),
             ("CostFinalize", 1000), ("InstallValidate", 1400), ("InstallInitialize", 1500),
             ("RemoveExistingProducts", 1510), ("ProcessComponents", 1600),
             ("UnpublishFeatures", 1800), ("RemoveShortcuts", 3200), ("RemoveRegistryValues", 3300),
@@ -154,6 +160,11 @@ def verify(work, path, entries):
             return buf.value
 
         assert read("SELECT `Value` FROM `Property` WHERE `Property`='ProductName'") == NAME
+        assert read("SELECT `Value` FROM `Property` WHERE `Property`='ProductVersion'") == VERSION
+        assert read("SELECT `Value` FROM `Property` WHERE `Property`='ProductCode'") == guid(VERSION)
+        assert read("SELECT `Value` FROM `Property` WHERE `Property`='UpgradeCode'") == "{" + str(FAMILY).upper() + "}"
+        assert read("SELECT `VersionMax` FROM `Upgrade` WHERE `ActionProperty`='OLDGAME'") == VERSION
+        assert read("SELECT `VersionMin` FROM `Upgrade` WHERE `ActionProperty`='NEWERGAME'") == VERSION
         assert read("SELECT `Target` FROM `Shortcut`") == "[#GameExe]"
         assert read("SELECT `Directory_` FROM `Shortcut`") == "ProgramMenuFolder"
         assert read("SELECT `Directory_Parent` FROM `Directory` WHERE `Directory`='Programs'") == "LocalAppDataFolder"
@@ -180,6 +191,41 @@ def verify(work, path, entries):
                    check=True, stdout=subprocess.DEVNULL)
     for key, rel, _, _, _ in entries:
         assert (work / "extract" / key).read_bytes() == (ROOT / rel).read_bytes()
+
+
+def wizard(work, package):
+    """Embed the verified MSI without depending on the desktop DLLs at setup time."""
+    system = Path(os.environ["SystemRoot"])
+    compiler = system / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    powershell = system / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    # Reuse the clock-tower icon built into the launcher by desktop/build.ps1.
+    subprocess.run([powershell, "-NoProfile", "-NonInteractive", "-Command", """
+        $ErrorActionPreference = 'Stop'
+        Add-Type -AssemblyName System.Drawing
+        $icon = [Drawing.Icon]::ExtractAssociatedIcon($env:SUT_ICON_SOURCE)
+        $file = [IO.File]::Create('setup.ico')
+        try { $icon.Save($file) } finally { $icon.Dispose(); $file.Dispose() }
+    """], cwd=work, check=True, creationflags=subprocess.CREATE_NO_WINDOW,
+        env={**os.environ, "SUT_ICON_SOURCE": str(ROOT / (NAME + ".exe"))})
+    digest = hashlib.sha256(package.read_bytes()).hexdigest().upper()
+    (work / "Product.cs").write_text(f'''[assembly: System.Reflection.AssemblyVersion("{VERSION}.0")]
+[assembly: System.Reflection.AssemblyFileVersion("{VERSION}.0")]
+internal static class Product {{
+    internal const string Version = "{VERSION}";
+    internal const string Digest = "{digest}";
+}}
+''', encoding="utf8")
+    exe = work / "setup.exe"
+    subprocess.run([
+        compiler, "/nologo", "/codepage:65001", "/target:winexe", "/optimize+", "/platform:anycpu",
+        "/win32icon:setup.ico", "/out:setup.exe", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll",
+        "/resource:game.msi,game.msi", "/resource:" + str(ROOT / "data/journal-lake.jpg") + ",lake.jpg",
+        Path(__file__).with_name("Setup.cs").resolve(), "Product.cs"
+    ], cwd=work, check=True)
+    # Verify the actual shipping executable. Never invoke the install action.
+    subprocess.run([exe, "--verify"], cwd=work, check=True, timeout=40,
+                   creationflags=subprocess.CREATE_NO_WINDOW)
+    return exe
 
 
 def main():
@@ -215,9 +261,13 @@ def main():
         package = work / "game.msi"
         build(work, package, entries)
         verify(work, package, entries)
+        exe = wizard(work, package)
         dest = ROOT / (NAME + ".msi")
         shutil.copyfile(package, dest)
         print("Verified", dest.name, VERSION, len(entries), "files", dest.stat().st_size, "bytes")
+        setup = ROOT / (NAME + "-安装.exe")
+        shutil.copyfile(exe, setup)
+        print("Verified", setup.name, VERSION, setup.stat().st_size, "bytes")
 
 
 if __name__ == "__main__":

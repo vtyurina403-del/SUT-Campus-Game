@@ -11,7 +11,7 @@ const report={errors:[],runs:[]};
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
  console.log(out);
  try{
-  for(const [width,height] of [[844,390],[740,360],[640,320]]){
+  for(const [width,height] of [[750,364],[844,390],[740,360],[640,320]]){
    const p=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,offline:true});
    p.on('pageerror',e=>report.errors.push(e.message));
    p.on('console',m=>{if(m.type()==='error')report.errors.push(m.text().slice(0,160))});
@@ -58,7 +58,8 @@ const report={errors:[],runs:[]};
    run.walk=Math.hypot(after[0]-before[0],after[1]-before[1]);assert(run.walk>.1);
    await tap('jump');await wait(()=>!grounded);await wait(()=>grounded);
    await tap('tank');await wait(()=>mode==='tank');
-   await touch('touchStart',await point('joystick',.12));
+   assert(!(await p.isVisible('#joystick')));
+   await touch('touchStart',await point('driveForward'));
    await wait(()=>armor.active.speed>1);await touch('touchEnd');
    await tap('fire');await wait(()=>marks.length>0||rockets.length>0);
    await snap('tank');await tap('interact');await wait(()=>onFoot());

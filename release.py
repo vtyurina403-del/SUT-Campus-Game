@@ -6,7 +6,7 @@ import re
 root = Path(__file__).resolve().parent
 name = '又见沈工大·电脑内测版'
 game = '又见沈工大.html'
-assets = [game,'又见沈工大.exe','金鳞的来信.md','wall/server.py','wall/README.md','wall/test_server.py','vendor/LICENSE','vendor/cannon-es/LICENSE']
+assets = [game,'android/README.md','desktop/installer/README.md','又见沈工大.exe','金鳞的来信.md','wall/server.py','wall/README.md','wall/test_server.py','vendor/LICENSE','vendor/cannon-es/LICENSE']
 assets += ['desktop/'+f for f in (
     'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll',
     'WebView2Loader.dll','LICENSE.txt','NOTICE.txt','README.md',

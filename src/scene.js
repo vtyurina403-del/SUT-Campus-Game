@@ -14,8 +14,13 @@ async function unpack(id){
  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 function resize(){
- renderer.setSize(innerWidth,innerHeight,false);
- renderer.setPixelRatio(min(quality,Math.sqrt(2200000/(innerWidth*innerHeight))));
+ const limit=typeof smoothGraphics!=='undefined'&&smoothGraphics?1200000:2200000;
+ const ratio=min(quality,Math.sqrt(limit/(innerWidth*innerHeight)));
+ const size=renderer.getSize(new T.Vector2());
+ // Keep high-DPI canvas allocation to one pass. A quality change may
+ // already be capped at exactly the current resolution on a 4K display.
+ if(size.x!==innerWidth||size.y!==innerHeight||ratio!==renderer.getPixelRatio())
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio);
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
 }
 function initWorld(){
@@ -31,7 +36,7 @@ function initWorld(){
  const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{night:{value:0}},
  vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:SKY});
- sky=new T.Mesh(new T.SphereGeometry(1100,32,20),material);sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky);
+ sky=new T.Mesh(new T.SphereGeometry(1100,32,20),material);sky.renderOrder=1;sky.frustumCulled=false;scene.add(sky);
  worldMat=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,flatShading:true,specular:0x090b0e,shininess:14});
  worldMat.onBeforeCompile=s=>{
   applyDamage(s);scars.patch(s);
@@ -57,14 +62,17 @@ function trackSun(focus){
 }
 // The high camera sees a 92 m patch of fixed ground shadows. Keep the light
 // and its projection paired between updates, including on very fast turns.
-let shadowAt=-Infinity,shadowMarks=-1;
+let shadowAt=-Infinity,shadowMarks=-1,shadowHigh=false;
 function updateShadows(focus,high){
  const t=sun.target.position;
- const fresh=!high||now-shadowAt>.31||shadowMarks!==marks.length||
-  (focus.x-t.x)**2+(focus.y-t.y)**2>11*11;
+ // At reduced resolution reuse one shadow frame for slowly moving scenery.
+ // Re-render immediately after an impact or changing flight mode.
+ const period=high?.31:quality<=.9?.05:0;
+ const fresh=!period||high!==shadowHigh||now<shadowAt||now-shadowAt>=period||shadowMarks!==marks.length||
+  (focus.x-t.x)**2+(focus.y-t.y)**2>(high?121:1);
  renderer.shadowMap.autoUpdate=fresh;
  if(!fresh)return;
- trackSun(focus);shadowAt=high?now:-Infinity;shadowMarks=marks.length
+ trackSun(focus);shadowAt=now;shadowMarks=marks.length;shadowHigh=high
 }
 const elapsed={value:0},nightGlow={value:0};
 function lighting(n){
@@ -76,15 +84,18 @@ function lighting(n){
  sun.intensity=mix(2.91,1.46,n);
  scene.fog.color.set(0xc8e7fa).lerp(new T.Color(0x27345a),n);
 }
-// A few tiles cover an entire district (including all the street paint).
-// Their spheres contain hundreds of thousands of triangles. Cache tight
-// bounds for consecutive groups while the original vertices are in cache.
-// Keep Three's own triangle intersections, face IDs and authored ordering.
+// World triangles and the new inner faces of an impact both have fixed
+// world-space vertices. Reject entire runs outside the projectile's *step*,
+// not just outside an infinite ray. Keep source order, face IDs and the
+// actual Three.js intersection test, including shared edges and long faces.
 const probeBox=new T.Box3(),probeEnd=new V(),probeSegment=new T.Box3();
 function indexTile(mesh){
- const geo=mesh.geometry,p=geo.attributes.position.array,step=32*9;
- if(p.length<step*6)return;
- const boxes=new Float32Array(6*Math.ceil(p.length/step));
+ const geo=mesh.geometry,p=geo.attributes.position.array,step=12*9;
+ if(p.length<step*5)return;
+ // Each group of 16 adjacent leaf boxes has a parent, up to a single
+ // root. No vertex reordering or duplicate geometry is needed.
+ let count=Math.ceil(p.length/step);
+ const levels=[new Float32Array(count*6)];
  for(let i=0,k=0;i<p.length;i+=step,k+=6){
   let a=Infinity,b=Infinity,c=Infinity,d=-Infinity,e=-Infinity,f=-Infinity;
   const end=min(i+step,p.length);
@@ -92,32 +103,100 @@ function indexTile(mesh){
    a=min(a,p[j]);b=min(b,p[j+1]);c=min(c,p[j+2]);
    d=max(d,p[j]);e=max(e,p[j+1]);f=max(f,p[j+2])
   }
+  const boxes=levels[0];
   boxes[k]=a;boxes[k+1]=b;boxes[k+2]=c;boxes[k+3]=d;boxes[k+4]=e;boxes[k+5]=f
  }
- // World tiles use unindexed triangles in world coordinates. The dynamic
- // crater, prop, bridge and exposed wall meshes retain their own pickers.
+ while(count>1){
+  const src=levels.at(-1);
+  count=Math.ceil(count/16);
+  const dest=new Float32Array(count*6);
+  for(let k=0;k<dest.length;k+=6){
+   probeBox.makeEmpty();
+   const end=min(src.length,(k+6)*16);
+   for(let j=k*16;j<end;j+=6){
+    probeBox.expandByPoint(probeEnd.fromArray(src,j));
+    probeBox.expandByPoint(probeEnd.fromArray(src,j+3))
+   }
+   probeBox.min.toArray(dest,k);probeBox.max.toArray(dest,k+3)
+  }
+  levels.push(dest)
+ }
  mesh.raycast=function(caster,hits){
   const ray=caster.ray,{start,count}=geo.drawRange;
   if(!Number.isFinite(caster.far))return T.Mesh.prototype.raycast.call(mesh,caster,hits);
   ray.at(caster.far,probeEnd);
   probeSegment.makeEmpty().expandByPoint(ray.origin).expandByPoint(probeEnd).expandByScalar(.00001);
-  let first=-1;
-  try{
-   for(let k=0,i=0;k<=boxes.length;k+=6,i+=step/3){
-    if(k<boxes.length){
-     probeBox.min.fromArray(boxes,k);probeBox.max.fromArray(boxes,k+3);
-     if(probeBox.intersectsBox(probeSegment)&&ray.intersectsBox(probeBox)){
-      if(first<0)first=i;
-      continue
-     }
-    }
-    if(first<0)continue;
-    geo.setDrawRange(first,i-first);
-    T.Mesh.prototype.raycast.call(mesh,caster,hits);
-    first=-1
+  let first=-1,last=-1;
+  function emit(){
+   if(first<0)return;
+   geo.setDrawRange(first,last-first);
+   T.Mesh.prototype.raycast.call(mesh,caster,hits)
+  }
+  function visit(level,k){
+   const boxes=levels[level],end=min(boxes.length,k+16*6);
+   for(;k<end;k+=6){
+    probeBox.min.fromArray(boxes,k);probeBox.max.fromArray(boxes,k+3);
+    if(!probeBox.intersectsBox(probeSegment)||!ray.intersectsBox(probeBox))continue;
+    if(level){visit(level-1,k*16);continue}
+    const i=k/6*(step/3);
+    if(last!==i){emit();first=i}
+    last=i+step/3
    }
-  }finally{geo.setDrawRange(start,count)}
+  }
+  try{visit(levels.length-1,0);emit()}finally{geo.setDrawRange(start,count)}
  }
+}
+// The largest two tiles include roads across the entire map and remote
+// buildings. Keep their original meshes for collision and damage. Render
+// local index lists sharing the same attributes, so frustum and shadow
+// culling can reject distant walls without duplicating vertex buffers.
+const drawTiles=[];
+function addDrawTile(mesh,limit){
+ const r=mesh.geometry.boundingSphere.radius,type=mesh.userData.type;
+ mesh.userData.limit=limit+r;
+ mesh.userData.high=[920,500,130,245][type]+r;
+ drawTiles.push(mesh);scene.add(mesh)
+}
+function groupTile(mesh){
+ const source=mesh.geometry,p=source.attributes.position.array;
+ if(p.length<45000*9){addDrawTile(mesh,[435,285,115,215][mesh.userData.type]);return}
+ const batches=new Map();
+ for(let i=0;i<p.length;i+=9){
+  const x0=min(p[i],p[i+3],p[i+6]),x1=max(p[i],p[i+3],p[i+6]);
+  const y0=min(p[i+1],p[i+4],p[i+7]),y1=max(p[i+1],p[i+4],p[i+7]);
+  const key=max(x1-x0,y1-y0)>96?'ground':Math.floor((x1+x0)/384)+128*Math.floor((y1+y0)/384);
+  let batch=batches.get(key);
+  if(!batch){batch={indices:[],box:new T.Box3()};batches.set(key,batch)}
+  const a=i/3;batch.indices.push(a,a+1,a+2);
+  for(let j=i;j<i+9;j+=3)batch.box.expandByPoint(probeEnd.fromArray(p,j))
+ }
+ for(const {indices,box} of batches.values()){
+  const geo=new T.BufferGeometry();
+  for(const [name,value] of Object.entries(source.attributes))geo.setAttribute(name,value);
+  geo.setIndex(indices);geo.boundingBox=box;geo.boundingSphere=box.getBoundingSphere(new T.Sphere());
+  const part=new T.Mesh(geo,mesh.material);
+  part.castShadow=mesh.castShadow;part.receiveShadow=true;part.customDepthMaterial=depthMat;
+  part.userData.type=mesh.userData.type;part.matrixAutoUpdate=false;
+  addDrawTile(part,615)
+ }
+}
+// Short projectile steps cannot leave a 16 m halo around their starting
+// cell. Store the intersecting immutable tiles in the same order as before.
+// Long aim and flight probes keep the full map, including offscreen targets.
+const pickTiles=new Map();
+function registerTile(m){
+ const {center:c,radius:r}=m.geometry.boundingSphere,d=r+16.001;
+ // Limit the lookup to the playable district, not the 7 km horizon mesh.
+ // Probes outside this cache fall back to the complete list.
+ const loX=max(-5,Math.floor((c.x-d)/48)),hiX=min(29,Math.floor((c.x+d)/48));
+ const loY=max(-31,Math.floor((c.y-d)/48)),hiY=min(4,Math.floor((c.y+d)/48));
+ for(let y=loY;y<=hiY;y++)
+  for(let x=loX;x<=hiX;x++){
+   const key=x+y*512;
+   let group=pickTiles.get(key);
+   if(!group){group=[];pickTiles.set(key,group)}
+   group.push(m)
+  }
 }
 function setupTiles(buf,owners){
  let offset=0;
@@ -149,16 +228,19 @@ function setupTiles(buf,owners){
   indexTile(m);
   m.matrixAutoUpdate=false;m.customDepthMaterial=depthMat;
   m.userData.type=type;
-  m.userData.limit=[435,285,115,215][type]+geo.boundingSphere.radius;
-  m.userData.high=[920,500,130,245][type]+geo.boundingSphere.radius;worldMeshes.push(m);scene.add(m)
+  worldMeshes.push(m);registerTile(m);groupTile(m)
  }
  if(offset!==owners.length)throw Error('立面编号与模型不一致');
  if(k!==src.length)throw Error('校园网格数据不完整')
 }
 function cull(o,high){
- for(const m of worldMeshes){
-  const c=m.geometry.boundingSphere.center,dx=c.x-o.x,dy=c.y-o.y;
-  m.visible=dx*dx+dy*dy<(high?m.userData.high:m.userData.limit)**2
+ // Only reduce sight distance for the broad city blocks hidden in the
+ // ground fog. Keep the skyline in flight and the same nearby vegetation.
+ const reduced=!high&&quality<=.9;
+ for(const m of drawTiles){
+  const bound=m.geometry.boundingSphere,c=bound.center,dx=c.x-o.x,dy=c.y-o.y;
+  const range=high?m.userData.high:reduced?min(m.userData.limit,490+bound.radius):m.userData.limit;
+  m.visible=dx*dx+dy*dy<range*range
  }
 }
 function shadowDisk(radius,width){

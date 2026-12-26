@@ -605,5 +605,69 @@ function makeArmor(scene){
   active=car;car.aim=aim;
   return true
  }
- return {list,launcher,reset,restoreRide,enter,leave,park(){if(active)active.speed=0;active=null},step,animate,shoot,nearby,blocks,rescue,get active(){return active}}
+ // Bake fixed trim together. Instruments stay round at any aspect ratio.
+ function cabin(kind){
+  const air=kind==='plane',truck=kind==='salvo',tank=kind==='tank';
+  const accent=air?0x3682a6:truck?red:tank?0xffa013:0x21c6b3;
+  const panel=new T.Group();
+  const dash=part(panel,({box,tube})=>{
+   box(black,0,1.04,-1.04,2.36,.14,.33);
+   box(accent,0,.958,-.886,2.31,.035,.032);
+   box(steel,0,.965,-.936,2.23,.014,.019);
+   for(const s of [-1,1]){
+    const slope=s*(air?.56:.34);
+    box(black,s*.795,1,-.887,.61,.08,.224,0,slope);
+    box(accent,s*.774,1,-.778,.558,.084,.042,0,slope);
+    box(steel,s*.776,.958,-.852,.43,.03,.05,0,slope);
+    for(let k=-2;k<=2;k++)box(black,s*(.776+.076*k),.939,-.852-.076*k*Math.tan(slope),.037,.009,.056,0,slope);
+    if(air){
+     // Curved canopy bows, kept at the periphery even on a narrow screen.
+     let a=.835,b=-.79;
+     for(const [u,v] of [[.947,-.37],[.995,.05],[.95,.51],[.809,.936],[.65,1.12]]){
+      const angle=atan2(u-a,v-b),len=hypot(u-a,v-b)+.018;
+      box(black,s*(a+u)/2,1,(b+v)/2,.053,.109,len,0,s*angle);
+      box(steel,s*(a+u)/2,.94,(b+v)/2,.017,.029,len,0,s*angle);
+      a=u;b=v
+     }
+    }else if(truck){
+     box(black,s*.977,1,-.22,.074,.1,1.63,0,s*.111);
+     box(accent,s*.985,.962,-.24,.036,.05,1.62,0,s*.111);
+     for(let k=-3;k<4;k++)box(k<1?cyan:steel,s*(.675+.019*k),.941,-.814,.014,.019,.032)
+    }
+   }
+  });
+  const barrel=air||truck?null:part(panel,({tube})=>{
+    for(const x of tank?[0]:[-.062,.062]){
+     const r=tank?.064:.034;
+     tube(black,x,1.87,-.82,r,1.56);
+     tube(accent,x,1.38,-.82,r*1.23,.56);
+     for(const y of [1.73,1.89,2.05])tube(silver,x,y,-.82,r*1.1,.054);
+     tube(steel,x,2.48,-.82,r*1.4,.34);
+     tube(accent,x,2.55,-.82,r*1.44,.071)
+    }
+  });
+  const gauge=part(panel,({tube,box})=>{
+   tube(black,0,0,0,.128,.132);
+   tube(steel,0,-.07,0,.107,.026);
+   tube(glass,0,-.089,0,.092,.022);
+   for(let k=-3;k<=3;k++){
+    const a=k*.61;
+    box(k===3?red:enamel,.071*sin(a),-.101,.071*cos(a),.008,.009,.019,0,a)
+   }
+   tube(silver,0,-.119,0,.015,.016)
+  });
+  const needle=part(gauge,({box})=>box(cyan,0,-.11,.036,.011,.008,.072));
+  const opposite=gauge.clone();panel.add(opposite);
+  gauge.position.set(-.543,.989,-.764);opposite.position.set(.543,.989,-.764);
+  panel.traverse(m=>{m.castShadow=m.receiveShadow=false});
+  panel.userData.instruments=aspect=>{
+   gauge.scale.x=opposite.scale.x=1/aspect;
+   if(barrel)barrel.scale.x=1/aspect;
+   const speed=air?throttle/73:abs(active.speed)/(tank?17.4:truck?21:29);
+   needle.rotation.y=3.66*(speed-.5);
+   opposite.children[0].rotation.y=1.83*(air?(jet.z-148)/67:active.steer)
+  };
+  return panel
+ }
+ return {list,launcher,reset,restoreRide,enter,leave,cabin,park(){if(active)active.speed=0;active=null},step,animate,shoot,nearby,blocks,rescue,get active(){return active}}
 }

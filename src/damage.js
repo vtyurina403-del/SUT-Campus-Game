@@ -729,8 +729,9 @@ const pickRay=new T.Raycaster();
 function pick(start,direction,far,near=.05){
  pickRay.set(start,direction);pickRay.far=far;pickRay.near=near;
  const hits=[];
- for(const mesh of worldMeshes){
-
+ const key=Math.floor(start.x/48)+Math.floor(start.y/48)*512;
+ const tiles=far<=16?pickTiles.get(key):worldMeshes;
+ for(const mesh of tiles||worldMeshes){
   const bound=mesh.geometry.boundingSphere;
   if(start.distanceToSquared(bound.center)>(far+bound.radius)**2)continue;
   if(!pickRay.ray.intersectsSphere(bound))continue;

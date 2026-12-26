@@ -61,6 +61,14 @@ let now=0,paused=false,mode='rpg',night=0,score=0,combo=0,streakUntil=0;
 let hero,plane,shade,fx,grounded=true,yaw=azimuth,pitch=.067,arm=6.15,camLift=0;
 let joyX=0,joyY=0,drag,fireHeld=false,aimHeld=false,zoom=0,planeLook=0;
 let armor,skin='mech',plant=null,phone=false,touchLift=0,closeUp=0;
+let firstPerson=false,viewModel,lookUntil=0,carBoom=1;
+function togglePerspective(){
+ if(paused||busy())return;
+ firstPerson=!firstPerson;
+ carBoom=camRatio=1;camLift=player.z;
+ // Make an immediate second tap use the new reticle ray.
+ renderGame(0);paintUI()
+}
 const pilots={mech:'白隼',ace:'赤翼',cat:'爆米猫'},crew={};
 const onWheels=()=>!!armor?.active;
 const onFoot=()=>!inAir()&&!onWheels();
@@ -177,7 +185,7 @@ function choose(next,parked=false){
   sound.hum(true,.27)
  }
  sound.play('click',.58);zoom=aimTurn=0;readyAt=now;gunPitch=pitch;
- mode=next;drag=null;toastUntil=0
+ mode=next;drag=null;toastUntil=0;carBoom=camRatio=1;lookUntil=0
 }
 function interact(){
  if(paused||calling||plant)return;
@@ -253,7 +261,16 @@ function drive(dt){
  if(plant)return;
  if(onWheels()){
   yaw+=look*dt*1.84;pitch=clamp(pitch+tilt*dt*1.06,-.48,.48);
-  armor.step(dt,side,gas,yaw,pitch);return
+  const car=armor.active,previous=car.yaw;
+  if(look||drag||aimHeld||fireHeld)lookUntil=now+.6;
+  armor.step(dt,side,gas,yaw,pitch);
+  // Follow steering, but keep the sight independent during a manual pan.
+  if(now>=lookUntil){
+   yaw+=angle(car.yaw-previous);
+   if(gas>0&&abs(car.speed)>2)yaw+=angle(car.yaw-yaw)*(1-exp(-dt*2.4));
+   car.aim=yaw
+  }
+  return
  }
  yaw+=look*dt*1.84;pitch=clamp(pitch+tilt*dt*1.06,-.83,.84);
  const sprint=held('ShiftLeft')||held('ShiftRight')||(coarse&&hypot(joyX,joyY)>.92);
@@ -354,12 +371,14 @@ function tickPlant(){
  if(plant.progress<.8)return;
  if(!plant.mesh){
   plant.mesh=Toys.charge();scene.add(plant.mesh);
-  plant.origin=hero.device.getWorldPosition(new V());
-  plant.rotation=hero.device.getWorldQuaternion(new T.Quaternion())
+  const device=firstPerson&&viewModel?.held()||hero.device;
+  plant.origin=device.getWorldPosition(new V());
+  plant.rotation=device.getWorldQuaternion(new T.Quaternion());
+  plant.size=device.getWorldScale(new V()).x
  }
  const {mesh,origin,rotation,pos,target}=plant,t=ease((plant.progress-.8)*5);
  mesh.position.lerpVectors(origin,pos,t);mesh.position.z+=sin(t*PI)*.062;mesh.quaternion.slerpQuaternions(rotation,target,t);
- mesh.scale.setScalar(mix(.61,.84,t));
+ mesh.scale.setScalar(mix(plant.size,.84,t));
  if(plant.progress<1)return;
  charges.push({mesh,at:now,wall:plant.wall});plant=null;
  fireHeld=false;readyAt=now+.09;
@@ -503,6 +522,95 @@ function liftForTerrain(origin,offset){
  }
  offset.z=min(offset.z+7,lift)
 }
+const eyeHeight=()=>onWheels()?(mode==='salvo'?2.53:2.16):1.59;
+function pilotView(dt){
+ const air=inAir(),ride=onWheels();
+ let pos,dir,fov;
+ if(air){
+  targetBelow();
+  pos=jet.clone();
+  // A downward-facing cockpit sight keeps the actual ground marker visible.
+  dir=F(heading,-.83+.74*planeLook);
+  fov=72-zoom*12
+ }else{
+  const pivot=ride?armor.active.pos:player;
+  pos=pivot.clone();pos.z+=eyeHeight();
+  if(!ride){
+   closeUp=clamp(closeUp+(plant?2.75:-3.2)*dt,0,1);
+   camLift=decay(camLift,player.z,grounded?24:15,dt);
+   pos.z+=clamp(camLift-player.z,-.13,.06)-.54*ease(closeUp)
+  }
+  dir=F(yaw,mix(pitch,plant?.wall ? .01 : -.74,ease(closeUp)));
+  fov=(ride?68:71)-zoom*32+kick*1.6
+ }
+ return {pos,at:pos.clone().addScaledVector(dir,30),fov}
+}
+// Reuse the actual toy meshes, with the same daylight and lighting as the world.
+// They live in front of the lens and never enter world picking or collisions.
+function cockpit(){
+ const basis=new T.Quaternion().setFromAxisAngle(new V(1,0,0),-PI/2);
+ const root=new T.Group(),models={};
+ root.name='第一人称';scene.add(root);
+ let current;
+ function hand(model,grip,point){
+  const palm=hero.root.getObjectByName(skin+' • '+grip).clone();
+  const arm=hero.root.getObjectByName(skin+' • sleeve').clone();
+  palm.visible=arm.visible=true;
+  palm.scale.setScalar(1.48);palm.position.copy(point);
+  const v=new V(),inv=new T.Quaternion();
+  model.userData.reach=()=>{
+   arm.position.set(.859,.552,-.917).sub(model.position)
+      .applyQuaternion(inv.copy(model.quaternion).invert()).divide(model.scale);
+   v.subVectors(arm.position,point);
+   arm.scale.set(1.38,1.38,v.length()/.267);
+   arm.quaternion.setFromUnitVectors(Z,v.normalize())
+  };
+  model.add(arm,palm)
+ }
+ function select(key){
+  if(current)root.remove(current);
+  if(!models[key]){
+   const model=mode==='rpg'?hero.root.getObjectByName('Pop launcher').clone():
+               mode==='c4'?Toys.charge():armor.cabin(mode);
+   if(mode==='c4')hand(model,'cradle',new V(.492,-.057,.136));
+   else if(mode==='rpg')hand(model,'gloves',new V(.065,.218,-.317));
+   model.traverse(m=>{m.castShadow=m.receiveShadow=false});
+   models[key]=model
+  }
+  current=models[key];current.visible=true;root.add(current)
+ }
+ function update(){
+  root.visible=firstPerson&&!phone&&!busy()&&!plant?.mesh;
+  if(!root.visible)return;
+  const key=onFoot()?mode+skin:mode;
+  if(models[key]!==current||!current)select(key);
+  const cone=Math.tan(camera.fov*PI/360),a=camera.aspect;
+  root.position.copy(camera.position);root.quaternion.copy(camera.quaternion).multiply(basis);
+  if(onFoot()){
+   root.scale.set(.22*cone,.22,.22*cone);
+   const walk=min(1,hypot(velocity.x,velocity.y)*.14)*(grounded?1:0),x=min(.72,a*.52);
+   const bob=walk*.021*sin(now*15);
+   if(mode==='rpg'){
+    current.position.set(x-.27*zoom+walk*.025*sin(now*7.5),1.12-kick*.087,-.672+bob+kick*.05-.05*zoom);
+    current.rotation.set(.12+kick*.06,0,.195-.12*zoom,'ZXY');
+    current.scale.set(.833,.52,.833)
+   }else{
+    const t=plant?ease(plant.progress/.81):0;
+    current.position.set(x*(1-t),1.12+t*.09,-.742+bob+.41*t);
+    current.rotation.set(.795-.6*t,0,.12*(1-t));
+    current.scale.set(.825,.825*cone,.825)
+   }
+   current.userData.reach()
+  }else{
+   root.scale.set(.23*cone*a,.23,.23*cone);
+   current.position.z=-.042*kick-.086*zoom;
+   current.rotation.y=inAir()?bank*.078:armor.active.roll*.42;
+   current.userData.instruments(a)
+  }
+ }
+ update.held=()=>current===models['c4'+skin]&&root.visible?current:null;
+ return update
+}
 function groundCamera(dt){
  camLift=decay(camLift,player.z,grounded?20:11,dt);
  const under=shelter.ceiling(player.x,player.y,player.z);
@@ -562,35 +670,49 @@ function groundCamera(dt){
  }
  return {pos,at,fov:57+kick*3-zoom*23-kneel*16}
 }
-function armorCamera(){
+const boomRay=new T.Raycaster();
+function armorCamera(dt){
  const car=armor.active;
  const salvo=mode==='salvo';
- const back=(camera.aspect<.87?(salvo?18:14):(salvo?12.1:9.8)) - zoom*1.3;
+ // Leave the bottom band for the touch loadout and keep the rear wheels
+ // clear of the steering pad. Maintain the same centre sight direction.
+ const touchWide=coarse&&camera.aspect>=1;
+ const back=touchWide?(salvo?17.9+zoom*8:11.45+zoom*5):
+  (camera.aspect<.87?(salvo?18:14):(salvo?12.1:9.8))-zoom*1.3;
  const eye=car.pos.clone().addScaledVector(Z,2.55);
  const desired=eye.clone().addScaledVector(F(yaw),-back);
  desired.z+=1.74-clamp(pitch+.115,-.45,.14)*back;
  if(salvo){
   desired.z+=2.68-.25*zoom+max(0,-pitch-.13)*1.65;
-  desired.addScaledVector(right(yaw),(camera.aspect>.9?3.24:1.21)+zoom*.91)
+  desired.addScaledVector(right(yaw),(touchWide?2.62:camera.aspect>.9?3.24:1.21)+zoom*.91)
  }
  const viewOffset=desired.clone().sub(eye);
  liftForTerrain(eye,viewOffset);desired.copy(eye).add(viewOffset);
- let pos=desired;
- for(let i=1;i<=20;i++){
-  const q=eye.clone().lerp(desired,i/20);
-  if(cores.obstructed(q.x,q.y,q.z)){
-   pos=eye.clone().lerp(desired,max(0,(i-1)/20));break
+ if(salvo)desired.z=max(desired.z,car.pos.z+5.85+back*max(0,-pitch));
+ // Sweep the final boom (including the high launcher offset and both sides
+ // of the near plane). Pull in immediately, extend smoothly after a corner.
+ const axis=right(yaw).multiplyScalar(.24),q=new V();
+ const length=desired.distanceTo(eye),steps=Math.ceil(length/.31);
+ let safe=1;
+ for(let i=1;i<=steps;i++){
+  q.lerpVectors(eye,desired,i/steps);
+  const {x,y,z}=q,sheet=shelter.surface(x,y);
+  if(cores.obstructed(x,y,z)||cores.obstructed(x+axis.x,y+axis.y,z)||
+     cores.obstructed(x-axis.x,y-axis.y,z)||sheet&&z>=sheet.bottom-.24&&z<=sheet.top+.24||
+     height(x,y)+.28>z){
+   safe=max(0,(i-2)/steps);break
   }
  }
- if(salvo){
-  // Where a wall shortens the boom, look over the rack instead of into it.
-  const reach=hypot(pos.x-eye.x,pos.y-eye.y);
-  const targetHeight=car.pos.z+5.85+reach*max(0,-pitch);
-  pos.z=max(pos.z,targetHeight);
-  if(reach<4.6)pos.copy(car.pos).addScaledVector(Z,5.26)
- }
+ carBoom=min(safe,decay(carBoom,safe,8,dt));
+ // A thin roadside sign crossing the boom should not cause an abrupt
+ // close-up or intercept the aim ray behind the car. signs.update restores it.
+ boomRay.far=length*carBoom;
+ boomRay.set(eye,q.subVectors(desired,eye).normalize());
+ const panel=signs.pick(boomRay);
+ if(panel)panel.object.parent.visible=false;
+ const pos=eye.lerp(desired,carBoom);
  const at=pos.clone().addScaledVector(F(yaw,pitch),35);
- return {pos,at,fov:61-zoom*28+kick*2}
+ return {pos,at,fov:61-zoom*(touchWide?19:28)+kick*2}
 }
 function flightCamera(){
  const forward=F(heading);
@@ -619,11 +741,16 @@ function renderGame(dt){
  lastYaw=yaw;armor.animate(dt,yaw,pitch);
  plane.root.visible=high;plane.root.position.copy(jet);
  plane.root.rotation.set(climb*.004,bank*.77,-heading,'ZXY');plane.animate(dt,throttle,airMode);
- const {pos,at,fov}=high?flightCamera():onWheels()?armorCamera():groundCamera(dt);
- if(shake>.002){pos.x+=shake*sin(91*now);pos.z+=shake*cos(68*now);at.y+=shake*sin(34*now)}
+ const internal=firstPerson&&!busy();
+ const {pos,at,fov}=internal?pilotView(dt):high?flightCamera():onWheels()?armorCamera(dt):groundCamera(dt);
+ if(internal){hero.root.visible=plane.root.visible=shade.visible=false}
+ if(shake>.002){
+  const amount=internal?min(.045,shake*.36):min(.23,shake);
+  pos.x+=amount*sin(91*now);pos.z+=amount*cos(68*now);at.y+=amount*sin(34*now)
+ }
  // Remove parked vehicles only while they block the view back to the pilot.
  for(const car of armor.list){
-  let visible=true;
+  let visible=car!==armor.active||!internal&&carBoom>(mode==='salvo'?.44:.35);
   if(!high&&car!==armor.active){
    const origin=onWheels()?armor.active.pos:player,dx=pos.x-origin.x,dy=pos.y-origin.y;
    const s=sin(car.yaw),c=cos(car.yaw);
@@ -635,20 +762,23 @@ function renderGame(dt){
   }
   car.root.visible=car.shade.visible=visible
  }
- camera.near=high?1.2:.32;camera.position.copy(pos);camera.lookAt(at);camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ camera.near=internal?.094:high?1.2:.32;camera.position.copy(pos);camera.lookAt(at);camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ if(internal&&!viewModel)viewModel=cockpit();
+ viewModel?.();
  scene.fog.density=high?.00163:.0037;
  sky.position.copy(pos);
  const focus=high?jet:calling?pos:onWheels()?armor.active.pos:player;
  updateShadows(focus,high);
- sky.renderOrder=high?1:-1;
  debris.view(focus,high);life.update(dt,focus,high);quest.update();
  elapsed.value=now;cull(focus,high);fx.illuminate(flash);
  renderer.render(scene,camera)
 }
-let last=0,frames=0,sampleTime=0,fps=0;
+let last=0,frames=0,sampleTime=0,fps=0,fastWindows=0;
+const fullQuality=quality;
+let smoothGraphics=false;
 function loop(ms){
  const dt=last?clamp((ms-last)/1000,0,.1):.016;last=ms;
- if(paused||document.hidden)return;
+ if(paused||document.hidden){sampleTime=frames=fastWindows=0;return}
  now+=dt;elapsed.value=now;
  const steps=Math.ceil(dt*90);
  for(let i=0;i<steps;i++)drive(dt/steps);
@@ -660,6 +790,12 @@ function loop(ms){
  if(!sampleTime)sampleTime=ms;
  if(ms-sampleTime>1600){
   fps=round(frames*1000/(ms-sampleTime));frames=0;sampleTime=ms;
-  if(fps<27&&quality>.85){quality=max(.84,quality-.14);resize()}
+  // A sustained slowdown gets a quick response. Recover slowly to avoid
+  // bouncing between two render sizes or counting time in the pause menu.
+  fastWindows=fps>=56?fastWindows+1:0;
+  const floor=smoothGraphics?.70:.80,ceiling=smoothGraphics?.86:fullQuality;
+  const target=fps<(coarse?35:44)?max(floor,quality-.15):
+   fastWindows>=5?min(ceiling,quality+.1):quality;
+  if(target!==quality){quality=target;fastWindows=0;resize()}
  }
 }

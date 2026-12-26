@@ -318,9 +318,10 @@ const quest=(()=>{
   if(inAir()){heading=a;bank=0;planeLook=0}
   else{
    const aim=level===1||level===3||level===5;
-   const offset=aim&&!onWheels()?mix(arm,4.5,zoom)*clamp(camera.aspect*.237,.104,.411)*(camera.aspect<.87?1.44:1):0;
+   const offset=aim&&!onWheels()&&!firstPerson?mix(arm,4.5,zoom)*clamp(camera.aspect*.237,.104,.411)*(camera.aspect<.87?1.44:1):0;
    yaw=a-Math.asin(clamp(offset/max(.01,distance),0,.65));
-   pitch=clamp(atan2(target.z-p.z-(onWheels()?4.29:1.86),distance+(onWheels()?9.8:0)),-.45,.45)
+   pitch=firstPerson?clamp(atan2(target.z-p.z-eyeHeight(),distance),-.48,.48):
+                     clamp(atan2(target.z-p.z-(onWheels()?4.29:1.86),distance+(onWheels()?9.8:0)),-.45,.45)
   }
  }
  function radar(ctx,x,y,r){

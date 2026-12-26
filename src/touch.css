@@ -1,0 +1,145 @@
+
+/* The same camera control is available on the desktop shortcut row. */
+#tools #perspective{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+#tools #perspective svg{width:48%;height:41%;stroke-width:2.6}
+#perspective span{font-size:10px;font-weight:900;line-height:1}
+#tools #perspective[aria-pressed=true]{background:#54f2d4;color:#103248}
+#drivePad,#quickCrew{display:none}
+@media(pointer:coarse){
+ #hud{
+  --u:clamp(38px,min(12.9vh,6.5vw),62px);
+  --pad:calc(var(--u)*3.32);
+  --stick:clamp(114px,min(39vh,20.8vw),194px);
+  --grip:clamp(92px,15vw,190px);
+  --lift:clamp(88px,28vh,172px);
+  --left-in:max(env(safe-area-inset-left),var(--edge));
+  --right-in:max(env(safe-area-inset-right),var(--edge));
+ }
+ #top{left:var(--left-in);transform-origin:left top}
+ #avatar::after{content:'⇄';position:absolute;bottom:0;right:0;padding:0 4px;background:#102338e6;color:var(--aqua);font:bold 18px Arial;border-radius:8px 0 0}
+ #quickCrew{display:flex;position:absolute;top:var(--edge);left:var(--left-in);background:#102339f5;gap:5px;padding:6px;border-radius:14px;z-index:5;box-shadow:0 3px 12px #10223855}
+ #quickCrew button{background:#294e69;border:2px solid #538293;border-radius:10px;overflow:hidden;width:58px;font-size:11px;padding:3px 0}
+ #quickCrew button[aria-pressed=true]{color:var(--ink);border-color:#ffed99;background:var(--gold)}
+ #quickCrew img{height:48px;object-fit:contain}
+ #hud #joystick,#drivePad{
+  position:absolute;left:calc(var(--grip) - var(--stick)*.5 + env(safe-area-inset-left));bottom:calc(var(--lift) - var(--stick)*.5 + env(safe-area-inset-bottom));
+  width:var(--stick);height:var(--stick);pointer-events:auto
+ }
+ #hud #joystick{border:2px solid #fff9;background:radial-gradient(circle, #152e4763 0 45%,#0d20384a 46% 67%,#10223880 68%);box-shadow:0 0 0 2px #1129434d,inset 0 0 0 1px #142e4666}
+ #joystick:before,#joystick:after{content:'';position:absolute;width:100%;height:100%;background:#fffd;clip-path:polygon(50% 4%,56% 10%,50% 8%,44% 10%,50% 4%,50% 96%,44% 90%,50% 92%,56% 90%,50% 96%)}
+ #joystick:after{rotate:90deg}
+ #hud #joystick i{width:42%;height:42%;border:3px solid #18364c;background:linear-gradient(#fff,#d4eff3);box-shadow:0 3px 6px #0b24465c,inset 0 -4px #99bfce;z-index:1;pointer-events:none}
+ #hud #joystick.engaged{border-color:#a2fff0}
+ #hud #joystick.engaged i{background:linear-gradient(#ecfffa,#59eece);box-shadow:0 0 0 4px #71ffe843,inset 0 -4px #19b6ad}
+ #hud #drivePad{
+  display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4%;
+  width:var(--pad);height:var(--pad);left:calc(var(--grip) - var(--pad)*.5 + env(safe-area-inset-left));bottom:calc(var(--lift) - var(--pad)*.5 + env(safe-area-inset-bottom));
+  background:radial-gradient(circle,#0d233e94 0 47%,#ffffff44 48% 49%,transparent 50%);border-radius:50%
+ }
+ #drivePad button{border:2px solid #11263fd4;border-radius:30%;background:#142d47d9;box-shadow:inset 0 1px 0 1px #fff4,0 3px 0 #0b213d80}
+ #drivePad button.pressed{background:linear-gradient(#8afde9,#21c8b2);color:var(--ink);box-shadow:0 0 0 3px #68ffe366;transform:scale(.96)}
+ #drivePad svg{width:75%;height:75%;fill:currentColor;pointer-events:none}
+ #drivePad i{grid-area:2/2;display:grid;place-items:center;color:#fff9;pointer-events:none}
+ #drivePad i svg{fill:none}
+ #driveForward{grid-area:1/2}#driveLeft{grid-area:2/1}#driveRight{grid-area:2/3}#driveBack{grid-area:3/2}
+ #driveLeft svg{rotate:-90deg}#driveRight svg{rotate:90deg}#driveBack svg{rotate:180deg}
+ #hud.film #drivePad,#hud.film #joystick,#hud.film #quickCrew{display:none}
+ /* A fixed firing centre and outer ring keep each thumb target in the same place across modes. */
+ #hud #actions{display:block;right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);width:0;height:0;pointer-events:none}
+ #hud.film #actions{display:none}
+ #hud #actions button{
+  position:absolute;width:var(--d,var(--u));height:var(--d,var(--u));
+  right:calc(var(--x)*var(--u) - var(--d,var(--u))*.5);bottom:calc(var(--y)*var(--u) - var(--d,var(--u))*.5);
+  border-width:2px;font-size:clamp(11px,calc(var(--u)*.27),16px);font-weight:900
+ }
+ #hud #actions .minor{border-color:#14273ccd;background:#10283ddb;box-shadow:inset 0 0 0 1.5px #ffffff3b,0 3px 0 #0d28415c}
+ #hud #actions .minor:active{color:var(--ink);background:var(--aqua)}
+ #hud #actions #fire{--d:calc(var(--u)*1.7);--x:2.58;--y:2.04;border-width:3px;outline:2px solid #fff5;outline-offset:1px}
+ #hud #fire b{font-size:clamp(17px,calc(var(--u)*.44),26px)}
+ #fire:active{filter:brightness(1.12)}
+ #hud #jump,#rise{--x:1.02;--y:1.37;--d:calc(var(--u)*1.16)}
+ #hud #scope,#lower{--x:3.45;--y:3.39;--d:calc(var(--u)*1.1)}
+ #hud #interact{--x:1.36;--y:3.32;--d:calc(var(--u)*1.08)}
+ #hud #actions #dial{--x:4.16;--y:2;--d:calc(var(--u)*1.04);background:#047e70;gap:0;font-size:11px}
+ #dial svg{height:15px}
+ #hud #actions #scope:not([hidden]) ~ #dial{bottom:calc(var(--u)*1.48)}
+ #hud #hint{font-size:11px;padding:4px 9px;bottom:calc(100% + 10px)}
+ #hud #phonePanel{right:50%;top:47%;transform:translate(50%,-50%) scale(.8);z-index:3}
+ #hud #salvoInfo{top:calc(var(--edge) + 34px);left:50%;background:#102339c7;font-size:11px;line-height:1.15}
+ #hud:has(#salvoInfo:not([hidden])) #integrity{top:calc(var(--edge) + 74px)}
+ #hud #install{left:50%;right:auto;bottom:26%;transform:translateX(-50%)}
+}
+@media(pointer:coarse) and (orientation:landscape){
+ #hud{--radar:clamp(68px,min(21vh,12.5vw),134px);--tool:clamp(34px,9.4vh,46px);--tool-gap:clamp(4px,.7vw,9px);--tools-in:calc(var(--right-in) + var(--radar) + 12px)}
+ #hud #radar{right:var(--right-in);width:var(--radar)}
+ #hud #tools{left:auto;right:var(--tools-in);top:var(--edge);bottom:auto;gap:var(--tool-gap)}
+ #hud #tools button{width:var(--tool);height:var(--tool);border-width:2px}
+ #tools #perspective span{font-size:clamp(9px,2.45vh,12px)}
+ #hud #airInfo{top:var(--edge);left:50%;right:auto;transform:translateX(-50%);padding:5px 9px;font-size:clamp(11px,3.25vh,15px)}
+ #hud[data-travel=air] #airInfo,#hud #payload{top:var(--edge);left:auto;transform:none;min-height:var(--tool);display:flex;align-items:center}
+ #hud[data-travel=air] #airInfo{right:calc(var(--tools-in) + var(--tool)*4 + var(--tool-gap)*3 + 114px)}
+ #hud #payload{right:calc(var(--tools-in) + var(--tool)*4 + var(--tool-gap)*3 + 8px);width:100px;justify-content:center;padding:4px 3px;font-size:12px;gap:4px}
+ #hud #payload:active{transform:scale(.98)!important}
+ #hud #payload kbd{display:none}
+ #hud #toast{top:24%;font-size:12px;max-width:58vw;white-space:normal;text-align:center}
+ #hud #dock{bottom:max(var(--edge),env(safe-area-inset-bottom))}
+ #hud .slot{width:min(7.35vw,16vh,86px);height:min(6.65vw,14vh,72px)}
+ #hud .slot b{font-size:clamp(10px,2.95vh,15px)}
+ #hud #slots{gap:.58vw}
+ #hud:has(#payload:not([hidden])) #prize.skyPrize,#hud:has(#payload:not([hidden])) #integrity{top:calc(var(--edge) + 156px);left:var(--left-in);transform:none;min-width:0;width:188px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:430px){
+ #hud #phonePanel{transform:translate(50%,-50%) scale(.66)}
+ #hud #prize{top:24%;width:max-content}
+ #hud #install{bottom:23%;max-width:34vw}
+ #hud #integrity{min-width:152px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:490px){
+ #hud:has(#payload:not([hidden])) #prize.skyPrize,#hud:has(#payload:not([hidden])) #integrity{top:calc(var(--edge) + 111px);width:160px}
+ #hud #integrity>div:first-child{gap:4px}
+ #hud #integrity .rail{margin-top:3px;height:4px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-aspect-ratio:1.79){
+ #hud{--tool:clamp(31px,5.3vw,43px);--radar:clamp(58px,11vw,112px)}
+ #hud{--tool-gap:3px;--tools-in:calc(var(--right-in) + var(--radar) + 6px)}
+ #hud #airInfo{left:48%;font-size:11px}
+ #hud #top{transform:scale(.68)}
+}
+@media(pointer:coarse) and (orientation:portrait){
+ #hud{--u:clamp(33px,9.8vw,56px);--grip:24vw;--lift:calc(21vw + 105px);--stick:min(40vw,170px)}
+ #hud #actions{bottom:calc(13vw + 63px + env(safe-area-inset-bottom))}
+ #hud #tools{gap:5px}
+ #hud #salvoInfo{top:29%}
+ #hud:has(#salvoInfo:not([hidden])) #integrity{top:35%}
+ #hud #phonePanel{top:43%;transform:translate(50%,-50%) scale(.65)}
+ #hud #install{bottom:50%}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:619px){
+ #hud[data-travel=air] #airInfo,#hud #payload{font-size:10px;min-height:28px}
+ #hud #payload{right:calc(var(--tools-in) + var(--tool)*4 + 23px);width:74px}
+ #hud[data-travel=air] #airInfo{right:calc(var(--tools-in) + var(--tool)*4 + 101px);padding-inline:3px}
+ #hud #top{transform:scale(.59)}
+ #hud{--tool:30px;--radar:58px;--u:min(6.6vw,12vh);--lift:29vh}
+}
+#preferences{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink);background:#e8efea;padding:6px 12px 6px 6px;border-radius:10px}
+#graphics{background:#17364a;color:white;border-radius:7px;padding:7px 12px;white-space:nowrap}
+#graphics[aria-pressed=true]{background:#0b6d63;color:white}
+#preferences label{margin-left:auto;white-space:nowrap}
+#sensitivity{touch-action:none;accent-color:#07776b;width:33%;min-width:32px;height:28px;margin:0;cursor:pointer}
+#lookSpeed{min-width:4ch;text-align:right;color:#0b7067;font-variant-numeric:tabular-nums}
+@media(max-width:700px),(max-height:490px){
+ #preferences{font-size:11px;gap:6px;padding:2px 8px 2px 3px}
+ #graphics{padding:6px}
+}
+
+@media(pointer:coarse) and (orientation:landscape) and (max-height:490px){
+ #hud:not(.film) #award{top:28%}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:390px){
+ #crew button{display:grid;padding:4px 3px;grid-template-columns:42% 1fr;grid-template-rows:1fr 1fr;align-items:center;justify-items:start}
+ #crew img{grid-column:1;grid-row:1/3;height:clamp(50px,17vh,64px);padding:1px}
+ #crew b{align-self:end;font-size:13px}
+ #crew small{align-self:start;font-size:10px}
+ #crew button[aria-pressed=true]:after{width:17px;height:17px;line-height:17px;font-size:10px}
+ #pilotPane .extras.mobile{margin:5px 0 0;font-size:11px;line-height:1.4}
+}
