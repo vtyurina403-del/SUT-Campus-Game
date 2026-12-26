@@ -740,6 +740,151 @@ footer button{padding:11px 9px;background:#dfe9e8;border:2.5px solid var(--ink);
  .sheets header,.sheets footer{padding:6px 9px}
  #menu .sheets article{padding:9px 12px}
 }
+
+/* The same camera control is available on the desktop shortcut row. */
+#tools #perspective{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+#tools #perspective svg{width:48%;height:41%;stroke-width:2.6}
+#perspective span{font-size:10px;font-weight:900;line-height:1}
+#tools #perspective[aria-pressed=true]{background:#54f2d4;color:#103248}
+#drivePad,#quickCrew{display:none}
+@media(pointer:coarse){
+ #hud{
+  --u:clamp(38px,min(12.9vh,6.5vw),62px);
+  --pad:calc(var(--u)*3.32);
+  --stick:clamp(114px,min(39vh,20.8vw),194px);
+  --grip:clamp(92px,15vw,190px);
+  --lift:clamp(88px,28vh,172px);
+  --left-in:max(env(safe-area-inset-left),var(--edge));
+  --right-in:max(env(safe-area-inset-right),var(--edge));
+ }
+ #top{left:var(--left-in);transform-origin:left top}
+ #avatar::after{content:'⇄';position:absolute;bottom:0;right:0;padding:0 4px;background:#102338e6;color:var(--aqua);font:bold 18px Arial;border-radius:8px 0 0}
+ #quickCrew{display:flex;position:absolute;top:var(--edge);left:var(--left-in);background:#102339f5;gap:5px;padding:6px;border-radius:14px;z-index:5;box-shadow:0 3px 12px #10223855}
+ #quickCrew button{background:#294e69;border:2px solid #538293;border-radius:10px;overflow:hidden;width:58px;font-size:11px;padding:3px 0}
+ #quickCrew button[aria-pressed=true]{color:var(--ink);border-color:#ffed99;background:var(--gold)}
+ #quickCrew img{height:48px;object-fit:contain}
+ #hud #joystick,#drivePad{
+  position:absolute;left:calc(var(--grip) - var(--stick)*.5 + env(safe-area-inset-left));bottom:calc(var(--lift) - var(--stick)*.5 + env(safe-area-inset-bottom));
+  width:var(--stick);height:var(--stick);pointer-events:auto
+ }
+ #hud #joystick{border:2px solid #fff9;background:radial-gradient(circle, #152e4763 0 45%,#0d20384a 46% 67%,#10223880 68%);box-shadow:0 0 0 2px #1129434d,inset 0 0 0 1px #142e4666}
+ #joystick:before,#joystick:after{content:'';position:absolute;width:100%;height:100%;background:#fffd;clip-path:polygon(50% 4%,56% 10%,50% 8%,44% 10%,50% 4%,50% 96%,44% 90%,50% 92%,56% 90%,50% 96%)}
+ #joystick:after{rotate:90deg}
+ #hud #joystick i{width:42%;height:42%;border:3px solid #18364c;background:linear-gradient(#fff,#d4eff3);box-shadow:0 3px 6px #0b24465c,inset 0 -4px #99bfce;z-index:1;pointer-events:none}
+ #hud #joystick.engaged{border-color:#a2fff0}
+ #hud #joystick.engaged i{background:linear-gradient(#ecfffa,#59eece);box-shadow:0 0 0 4px #71ffe843,inset 0 -4px #19b6ad}
+ #hud #drivePad{
+  display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4%;
+  width:var(--pad);height:var(--pad);left:calc(var(--grip) - var(--pad)*.5 + env(safe-area-inset-left));bottom:calc(var(--lift) - var(--pad)*.5 + env(safe-area-inset-bottom));
+  background:radial-gradient(circle,#0d233e94 0 47%,#ffffff44 48% 49%,transparent 50%);border-radius:50%
+ }
+ #drivePad button{border:2px solid #11263fd4;border-radius:30%;background:#142d47d9;box-shadow:inset 0 1px 0 1px #fff4,0 3px 0 #0b213d80}
+ #drivePad button.pressed{background:linear-gradient(#8afde9,#21c8b2);color:var(--ink);box-shadow:0 0 0 3px #68ffe366;transform:scale(.96)}
+ #drivePad svg{width:75%;height:75%;fill:currentColor;pointer-events:none}
+ #drivePad i{grid-area:2/2;display:grid;place-items:center;color:#fff9;pointer-events:none}
+ #drivePad i svg{fill:none}
+ #driveForward{grid-area:1/2}#driveLeft{grid-area:2/1}#driveRight{grid-area:2/3}#driveBack{grid-area:3/2}
+ #driveLeft svg{rotate:-90deg}#driveRight svg{rotate:90deg}#driveBack svg{rotate:180deg}
+ #hud.film #drivePad,#hud.film #joystick,#hud.film #quickCrew{display:none}
+ /* A fixed firing centre and outer ring keep each thumb target in the same place across modes. */
+ #hud #actions{display:block;right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);width:0;height:0;pointer-events:none}
+ #hud.film #actions{display:none}
+ #hud #actions button{
+  position:absolute;width:var(--d,var(--u));height:var(--d,var(--u));
+  right:calc(var(--x)*var(--u) - var(--d,var(--u))*.5);bottom:calc(var(--y)*var(--u) - var(--d,var(--u))*.5);
+  border-width:2px;font-size:clamp(11px,calc(var(--u)*.27),16px);font-weight:900
+ }
+ #hud #actions .minor{border-color:#14273ccd;background:#10283ddb;box-shadow:inset 0 0 0 1.5px #ffffff3b,0 3px 0 #0d28415c}
+ #hud #actions .minor:active{color:var(--ink);background:var(--aqua)}
+ #hud #actions #fire{--d:calc(var(--u)*1.7);--x:2.58;--y:2.04;border-width:3px;outline:2px solid #fff5;outline-offset:1px}
+ #hud #fire b{font-size:clamp(17px,calc(var(--u)*.44),26px)}
+ #fire:active{filter:brightness(1.12)}
+ #hud #jump,#rise{--x:1.02;--y:1.37;--d:calc(var(--u)*1.16)}
+ #hud #scope,#lower{--x:3.45;--y:3.39;--d:calc(var(--u)*1.1)}
+ #hud #interact{--x:1.36;--y:3.32;--d:calc(var(--u)*1.08)}
+ #hud #actions #dial{--x:4.16;--y:2;--d:calc(var(--u)*1.04);background:#047e70;gap:0;font-size:11px}
+ #dial svg{height:15px}
+ #hud #actions #scope:not([hidden]) ~ #dial{bottom:calc(var(--u)*1.48)}
+ #hud #hint{font-size:11px;padding:4px 9px;bottom:calc(100% + 10px)}
+ #hud #phonePanel{right:50%;top:47%;transform:translate(50%,-50%) scale(.8);z-index:3}
+ #hud #salvoInfo{top:calc(var(--edge) + 34px);left:50%;background:#102339c7;font-size:11px;line-height:1.15}
+ #hud:has(#salvoInfo:not([hidden])) #integrity{top:calc(var(--edge) + 74px)}
+ #hud #install{left:50%;right:auto;bottom:26%;transform:translateX(-50%)}
+}
+@media(pointer:coarse) and (orientation:landscape){
+ #hud{--radar:clamp(68px,min(21vh,12.5vw),134px);--tool:clamp(34px,9.4vh,46px);--tool-gap:clamp(4px,.7vw,9px);--tools-in:calc(var(--right-in) + var(--radar) + 12px)}
+ #hud #radar{right:var(--right-in);width:var(--radar)}
+ #hud #tools{left:auto;right:var(--tools-in);top:var(--edge);bottom:auto;gap:var(--tool-gap)}
+ #hud #tools button{width:var(--tool);height:var(--tool);border-width:2px}
+ #tools #perspective span{font-size:clamp(9px,2.45vh,12px)}
+ #hud #airInfo{top:var(--edge);left:50%;right:auto;transform:translateX(-50%);padding:5px 9px;font-size:clamp(11px,3.25vh,15px)}
+ #hud[data-travel=air] #airInfo,#hud #payload{top:var(--edge);left:auto;transform:none;min-height:var(--tool);display:flex;align-items:center}
+ #hud[data-travel=air] #airInfo{right:calc(var(--tools-in) + var(--tool)*4 + var(--tool-gap)*3 + 114px)}
+ #hud #payload{right:calc(var(--tools-in) + var(--tool)*4 + var(--tool-gap)*3 + 8px);width:100px;justify-content:center;padding:4px 3px;font-size:12px;gap:4px}
+ #hud #payload:active{transform:scale(.98)!important}
+ #hud #payload kbd{display:none}
+ #hud #toast{top:24%;font-size:12px;max-width:58vw;white-space:normal;text-align:center}
+ #hud #dock{bottom:max(var(--edge),env(safe-area-inset-bottom))}
+ #hud .slot{width:min(7.35vw,16vh,86px);height:min(6.65vw,14vh,72px)}
+ #hud .slot b{font-size:clamp(10px,2.95vh,15px)}
+ #hud #slots{gap:.58vw}
+ #hud:has(#payload:not([hidden])) #prize.skyPrize,#hud:has(#payload:not([hidden])) #integrity{top:calc(var(--edge) + 156px);left:var(--left-in);transform:none;min-width:0;width:188px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:430px){
+ #hud #phonePanel{transform:translate(50%,-50%) scale(.66)}
+ #hud #prize{top:24%;width:max-content}
+ #hud #install{bottom:23%;max-width:34vw}
+ #hud #integrity{min-width:152px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:490px){
+ #hud:has(#payload:not([hidden])) #prize.skyPrize,#hud:has(#payload:not([hidden])) #integrity{top:calc(var(--edge) + 111px);width:160px}
+ #hud #integrity>div:first-child{gap:4px}
+ #hud #integrity .rail{margin-top:3px;height:4px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-aspect-ratio:1.79){
+ #hud{--tool:clamp(31px,5.3vw,43px);--radar:clamp(58px,11vw,112px)}
+ #hud{--tool-gap:3px;--tools-in:calc(var(--right-in) + var(--radar) + 6px)}
+ #hud #airInfo{left:48%;font-size:11px}
+ #hud #top{transform:scale(.68)}
+}
+@media(pointer:coarse) and (orientation:portrait){
+ #hud{--u:clamp(33px,9.8vw,56px);--grip:24vw;--lift:calc(21vw + 105px);--stick:min(40vw,170px)}
+ #hud #actions{bottom:calc(13vw + 63px + env(safe-area-inset-bottom))}
+ #hud #tools{gap:5px}
+ #hud #salvoInfo{top:29%}
+ #hud:has(#salvoInfo:not([hidden])) #integrity{top:35%}
+ #hud #phonePanel{top:43%;transform:translate(50%,-50%) scale(.65)}
+ #hud #install{bottom:50%}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:619px){
+ #hud[data-travel=air] #airInfo,#hud #payload{font-size:10px;min-height:28px}
+ #hud #payload{right:calc(var(--tools-in) + var(--tool)*4 + 23px);width:74px}
+ #hud[data-travel=air] #airInfo{right:calc(var(--tools-in) + var(--tool)*4 + 101px);padding-inline:3px}
+ #hud #top{transform:scale(.59)}
+ #hud{--tool:30px;--radar:58px;--u:min(6.6vw,12vh);--lift:29vh}
+}
+#preferences{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink);background:#e8efea;padding:6px 12px 6px 6px;border-radius:10px}
+#graphics{background:#17364a;color:white;border-radius:7px;padding:7px 12px;white-space:nowrap}
+#graphics[aria-pressed=true]{background:#0b6d63;color:white}
+#preferences label{margin-left:auto;white-space:nowrap}
+#sensitivity{touch-action:none;accent-color:#07776b;width:33%;min-width:32px;height:28px;margin:0;cursor:pointer}
+#lookSpeed{min-width:4ch;text-align:right;color:#0b7067;font-variant-numeric:tabular-nums}
+@media(max-width:700px),(max-height:490px){
+ #preferences{font-size:11px;gap:6px;padding:2px 8px 2px 3px}
+ #graphics{padding:6px}
+}
+
+@media(pointer:coarse) and (orientation:landscape) and (max-height:490px){
+ #hud:not(.film) #award{top:28%}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:390px){
+ #crew button{display:grid;padding:4px 3px;grid-template-columns:42% 1fr;grid-template-rows:1fr 1fr;align-items:center;justify-items:start}
+ #crew img{grid-column:1;grid-row:1/3;height:clamp(50px,17vh,64px);padding:1px}
+ #crew b{align-self:end;font-size:13px}
+ #crew small{align-self:start;font-size:10px}
+ #crew button[aria-pressed=true]:after{width:17px;height:17px;line-height:17px;font-size:10px}
+ #pilotPane .extras.mobile{margin:5px 0 0;font-size:11px;line-height:1.4}
+}
 </style>
 </head>
 <body>
@@ -827,7 +972,12 @@ footer button{padding:11px 9px;background:#dfe9e8;border:2.5px solid var(--ink);
  </section>
  <div id="beacon" hidden><i></i><b></b></div>
  <div id="prize" hidden></div>
+ <div id="quickCrew" hidden aria-label="切换角色"></div>
  <div id="tools">
+  <button id="perspective" title="切换视角 (X)" aria-label="切换至第一人称" aria-pressed="false">
+   <svg viewBox="0 0 32 26" aria-hidden="true"><path d="M2 18V8q0-2 2-2h5l3-4h8l3 4h5q2 0 2 2v10q0 5-5 5H7q-5 0-5-5Z"/><circle cx="16" cy="14" r="5.3"/></svg>
+   <span>视角</span>
+  </button>
   <button id="restart" title="复原校园 (R)" aria-label="复原校园"><svg viewBox="0 0 24 24"><path d="M4 11a8.5 8.5 0 1 1 1.7 7M4 4v7h7"/></svg></button>
   <button id="audio" title="音效 (B)" aria-label="切换音效"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path id="waves" d="M17 9q3 3 0 6M20 5q6 7 0 14"/></svg></button>
   <button id="pause" title="暂停与操作说明 (Esc)" aria-label="暂停与操作说明"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4.7"/></svg></button>
@@ -848,7 +998,14 @@ footer button{padding:11px 9px;background:#dfe9e8;border:2.5px solid var(--ink);
  <div id="salvoInfo" hidden><b id="rounds"></b><div><i id="roundFill"></i></div></div>
  <div id="integrity" hidden><div><strong id="siteTitle"></strong><span>完整度 <b id="condition"></b></span></div><div class="rail"><i id="remaining"></i></div></div>
  <div id="demolished" role="status" hidden></div><div id="radar" title="点击打开地图"><button id="openMap" type="button" aria-label="打开大地图"><b>M</b> 地图</button><canvas id="map" width="340" height="340"></canvas><span>N</span></div>
- <div id="joystick"><i></i></div>
+ <div id="joystick" aria-label="移动摇杆"><i></i></div>
+ <div id="drivePad" role="group" aria-label="驾驶方向键" hidden>
+  <button id="driveForward" data-dir="forward" aria-label="前进或加速"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 20 16 7l11 13-11-4Z"/><path d="m9 24 7-3 7 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+  <button id="driveLeft" data-dir="left" aria-label="向左转"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 20 16 7l11 13-11-4Z"/><path d="m9 24 7-3 7 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+  <button id="driveRight" data-dir="right" aria-label="向右转"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 20 16 7l11 13-11-4Z"/><path d="m9 24 7-3 7 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+  <button id="driveBack" data-dir="back" aria-label="倒车或减速"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 20 16 7l11 13-11-4Z"/><path d="m9 24 7-3 7 3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+  <i aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="16" cy="16" r="13"/><path d="M4 13h24M16 14v14M4 14q11 1 12 14 1-13 12-14"/></svg></i>
+ </div>
  <section id="dock">
   <div id="hint"></div>
   <div id="slots">
@@ -927,6 +1084,12 @@ footer button{padding:11px 9px;background:#dfe9e8;border:2.5px solid var(--ink);
    <button data-pilot="ace"><img alt=""><b>赤翼</b><small>复古飞行员</small></button>
    <button data-pilot="cat"><img alt=""><b>爆米猫</b><small>经典橘猫</small></button>
   </section>
+  <div id="preferences">
+   <button id="graphics" type="button" aria-pressed="false">画质　自动</button>
+   <label for="sensitivity">视角灵敏度</label>
+   <input type="range" id="sensitivity" min="50" max="160" step="5" value="100">
+   <output id="lookSpeed" for="sensitivity">100%</output>
+  </div>
   <div class="extras desktop">
    <p><b>步行</b> WASD 移动　Shift 跑　空格跳　右键瞄准　左键发射</p>
    <p><b>装置</b> 2 选 C4　长按安装　E 拿手机　再按 E 拨号</p>
@@ -934,10 +1097,10 @@ footer button{padding:11px 9px;background:#dfe9e8;border:2.5px solid var(--ink);
    <p><b>火力</b> 6 喀秋莎　100 发　轻点单发　按住连发　松开即停</p>
    <p><b>空中</b> Q 切换对地导弹和核弹　空格升　<span id="downKey">C</span> 降　F 落地</p>
    <p><b>交互</b> F 上下车、抚摸或回收　Tab 读信、留言</p>
-   <p><b>主线</b> J 查看任务和成就　G 朝向目标　V 脱困</p>
+   <p><b>主线</b> J 查看任务和成就　G 朝向目标　V 脱困　X 切视角</p>
    <p><b>其他</b> 1 切回 RPG　T 昼夜　B 声音　H 隐藏　R 复原</p>
   </div>
-  <div class="extras mobile">摇杆控制移动或驾驶，滑动画面转向。点底部装备切换。长按安装 C4，点电话，再点绿色听筒拨出。靠近载具可点交互上下车。喀秋莎轻点单发，长按连发，松开即停。轰炸机点载荷按钮切换对地导弹和核弹。</div>
+  <div class="extras mobile">左下滑动移动，推到底奔跑。右手滑动转视角，按住发射也能拖动瞄准。点头像换人，点相机切换第一、第三人称。驾驶时用四向键，斜按可边走边转。喀秋莎轻点单发、按住连发。长按安装 C4，点手机拨号。飞机点载荷切弹。</div>
   </div>
   <details id="logbook" hidden><summary id="logTitle"></summary><div id="logNames"></div></details>
   </article>
@@ -91585,8 +91748,13 @@ async function unpack(id){
  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 function resize(){
- renderer.setSize(innerWidth,innerHeight,false);
- renderer.setPixelRatio(min(quality,Math.sqrt(2200000/(innerWidth*innerHeight))));
+ const limit=typeof smoothGraphics!=='undefined'&&smoothGraphics?1200000:2200000;
+ const ratio=min(quality,Math.sqrt(limit/(innerWidth*innerHeight)));
+ const size=renderer.getSize(new T.Vector2());
+ // Keep high-DPI canvas allocation to one pass. A quality change may
+ // already be capped at exactly the current resolution on a 4K display.
+ if(size.x!==innerWidth||size.y!==innerHeight||ratio!==renderer.getPixelRatio())
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio);
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
 }
 function initWorld(){
@@ -91602,7 +91770,7 @@ function initWorld(){
  const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{night:{value:0}},
  vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:SKY});
- sky=new T.Mesh(new T.SphereGeometry(1100,32,20),material);sky.renderOrder=-1;sky.frustumCulled=false;scene.add(sky);
+ sky=new T.Mesh(new T.SphereGeometry(1100,32,20),material);sky.renderOrder=1;sky.frustumCulled=false;scene.add(sky);
  worldMat=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,flatShading:true,specular:0x090b0e,shininess:14});
  worldMat.onBeforeCompile=s=>{
   applyDamage(s);scars.patch(s);
@@ -91628,14 +91796,17 @@ function trackSun(focus){
 }
 // The high camera sees a 92 m patch of fixed ground shadows. Keep the light
 // and its projection paired between updates, including on very fast turns.
-let shadowAt=-Infinity,shadowMarks=-1;
+let shadowAt=-Infinity,shadowMarks=-1,shadowHigh=false;
 function updateShadows(focus,high){
  const t=sun.target.position;
- const fresh=!high||now-shadowAt>.31||shadowMarks!==marks.length||
-  (focus.x-t.x)**2+(focus.y-t.y)**2>11*11;
+ // At reduced resolution reuse one shadow frame for slowly moving scenery.
+ // Re-render immediately after an impact or changing flight mode.
+ const period=high?.31:quality<=.9?.05:0;
+ const fresh=!period||high!==shadowHigh||now<shadowAt||now-shadowAt>=period||shadowMarks!==marks.length||
+  (focus.x-t.x)**2+(focus.y-t.y)**2>(high?121:1);
  renderer.shadowMap.autoUpdate=fresh;
  if(!fresh)return;
- trackSun(focus);shadowAt=high?now:-Infinity;shadowMarks=marks.length
+ trackSun(focus);shadowAt=now;shadowMarks=marks.length;shadowHigh=high
 }
 const elapsed={value:0},nightGlow={value:0};
 function lighting(n){
@@ -91647,15 +91818,18 @@ function lighting(n){
  sun.intensity=mix(2.91,1.46,n);
  scene.fog.color.set(0xc8e7fa).lerp(new T.Color(0x27345a),n);
 }
-// A few tiles cover an entire district (including all the street paint).
-// Their spheres contain hundreds of thousands of triangles. Cache tight
-// bounds for consecutive groups while the original vertices are in cache.
-// Keep Three's own triangle intersections, face IDs and authored ordering.
+// World triangles and the new inner faces of an impact both have fixed
+// world-space vertices. Reject entire runs outside the projectile's *step*,
+// not just outside an infinite ray. Keep source order, face IDs and the
+// actual Three.js intersection test, including shared edges and long faces.
 const probeBox=new T.Box3(),probeEnd=new V(),probeSegment=new T.Box3();
 function indexTile(mesh){
- const geo=mesh.geometry,p=geo.attributes.position.array,step=32*9;
- if(p.length<step*6)return;
- const boxes=new Float32Array(6*Math.ceil(p.length/step));
+ const geo=mesh.geometry,p=geo.attributes.position.array,step=12*9;
+ if(p.length<step*5)return;
+ // Each group of 16 adjacent leaf boxes has a parent, up to a single
+ // root. No vertex reordering or duplicate geometry is needed.
+ let count=Math.ceil(p.length/step);
+ const levels=[new Float32Array(count*6)];
  for(let i=0,k=0;i<p.length;i+=step,k+=6){
   let a=Infinity,b=Infinity,c=Infinity,d=-Infinity,e=-Infinity,f=-Infinity;
   const end=min(i+step,p.length);
@@ -91663,32 +91837,100 @@ function indexTile(mesh){
    a=min(a,p[j]);b=min(b,p[j+1]);c=min(c,p[j+2]);
    d=max(d,p[j]);e=max(e,p[j+1]);f=max(f,p[j+2])
   }
+  const boxes=levels[0];
   boxes[k]=a;boxes[k+1]=b;boxes[k+2]=c;boxes[k+3]=d;boxes[k+4]=e;boxes[k+5]=f
  }
- // World tiles use unindexed triangles in world coordinates. The dynamic
- // crater, prop, bridge and exposed wall meshes retain their own pickers.
+ while(count>1){
+  const src=levels.at(-1);
+  count=Math.ceil(count/16);
+  const dest=new Float32Array(count*6);
+  for(let k=0;k<dest.length;k+=6){
+   probeBox.makeEmpty();
+   const end=min(src.length,(k+6)*16);
+   for(let j=k*16;j<end;j+=6){
+    probeBox.expandByPoint(probeEnd.fromArray(src,j));
+    probeBox.expandByPoint(probeEnd.fromArray(src,j+3))
+   }
+   probeBox.min.toArray(dest,k);probeBox.max.toArray(dest,k+3)
+  }
+  levels.push(dest)
+ }
  mesh.raycast=function(caster,hits){
   const ray=caster.ray,{start,count}=geo.drawRange;
   if(!Number.isFinite(caster.far))return T.Mesh.prototype.raycast.call(mesh,caster,hits);
   ray.at(caster.far,probeEnd);
   probeSegment.makeEmpty().expandByPoint(ray.origin).expandByPoint(probeEnd).expandByScalar(.00001);
-  let first=-1;
-  try{
-   for(let k=0,i=0;k<=boxes.length;k+=6,i+=step/3){
-    if(k<boxes.length){
-     probeBox.min.fromArray(boxes,k);probeBox.max.fromArray(boxes,k+3);
-     if(probeBox.intersectsBox(probeSegment)&&ray.intersectsBox(probeBox)){
-      if(first<0)first=i;
-      continue
-     }
-    }
-    if(first<0)continue;
-    geo.setDrawRange(first,i-first);
-    T.Mesh.prototype.raycast.call(mesh,caster,hits);
-    first=-1
+  let first=-1,last=-1;
+  function emit(){
+   if(first<0)return;
+   geo.setDrawRange(first,last-first);
+   T.Mesh.prototype.raycast.call(mesh,caster,hits)
+  }
+  function visit(level,k){
+   const boxes=levels[level],end=min(boxes.length,k+16*6);
+   for(;k<end;k+=6){
+    probeBox.min.fromArray(boxes,k);probeBox.max.fromArray(boxes,k+3);
+    if(!probeBox.intersectsBox(probeSegment)||!ray.intersectsBox(probeBox))continue;
+    if(level){visit(level-1,k*16);continue}
+    const i=k/6*(step/3);
+    if(last!==i){emit();first=i}
+    last=i+step/3
    }
-  }finally{geo.setDrawRange(start,count)}
+  }
+  try{visit(levels.length-1,0);emit()}finally{geo.setDrawRange(start,count)}
  }
+}
+// The largest two tiles include roads across the entire map and remote
+// buildings. Keep their original meshes for collision and damage. Render
+// local index lists sharing the same attributes, so frustum and shadow
+// culling can reject distant walls without duplicating vertex buffers.
+const drawTiles=[];
+function addDrawTile(mesh,limit){
+ const r=mesh.geometry.boundingSphere.radius,type=mesh.userData.type;
+ mesh.userData.limit=limit+r;
+ mesh.userData.high=[920,500,130,245][type]+r;
+ drawTiles.push(mesh);scene.add(mesh)
+}
+function groupTile(mesh){
+ const source=mesh.geometry,p=source.attributes.position.array;
+ if(p.length<45000*9){addDrawTile(mesh,[435,285,115,215][mesh.userData.type]);return}
+ const batches=new Map();
+ for(let i=0;i<p.length;i+=9){
+  const x0=min(p[i],p[i+3],p[i+6]),x1=max(p[i],p[i+3],p[i+6]);
+  const y0=min(p[i+1],p[i+4],p[i+7]),y1=max(p[i+1],p[i+4],p[i+7]);
+  const key=max(x1-x0,y1-y0)>96?'ground':Math.floor((x1+x0)/384)+128*Math.floor((y1+y0)/384);
+  let batch=batches.get(key);
+  if(!batch){batch={indices:[],box:new T.Box3()};batches.set(key,batch)}
+  const a=i/3;batch.indices.push(a,a+1,a+2);
+  for(let j=i;j<i+9;j+=3)batch.box.expandByPoint(probeEnd.fromArray(p,j))
+ }
+ for(const {indices,box} of batches.values()){
+  const geo=new T.BufferGeometry();
+  for(const [name,value] of Object.entries(source.attributes))geo.setAttribute(name,value);
+  geo.setIndex(indices);geo.boundingBox=box;geo.boundingSphere=box.getBoundingSphere(new T.Sphere());
+  const part=new T.Mesh(geo,mesh.material);
+  part.castShadow=mesh.castShadow;part.receiveShadow=true;part.customDepthMaterial=depthMat;
+  part.userData.type=mesh.userData.type;part.matrixAutoUpdate=false;
+  addDrawTile(part,615)
+ }
+}
+// Short projectile steps cannot leave a 16 m halo around their starting
+// cell. Store the intersecting immutable tiles in the same order as before.
+// Long aim and flight probes keep the full map, including offscreen targets.
+const pickTiles=new Map();
+function registerTile(m){
+ const {center:c,radius:r}=m.geometry.boundingSphere,d=r+16.001;
+ // Limit the lookup to the playable district, not the 7 km horizon mesh.
+ // Probes outside this cache fall back to the complete list.
+ const loX=max(-5,Math.floor((c.x-d)/48)),hiX=min(29,Math.floor((c.x+d)/48));
+ const loY=max(-31,Math.floor((c.y-d)/48)),hiY=min(4,Math.floor((c.y+d)/48));
+ for(let y=loY;y<=hiY;y++)
+  for(let x=loX;x<=hiX;x++){
+   const key=x+y*512;
+   let group=pickTiles.get(key);
+   if(!group){group=[];pickTiles.set(key,group)}
+   group.push(m)
+  }
 }
 function setupTiles(buf,owners){
  let offset=0;
@@ -91720,16 +91962,19 @@ function setupTiles(buf,owners){
   indexTile(m);
   m.matrixAutoUpdate=false;m.customDepthMaterial=depthMat;
   m.userData.type=type;
-  m.userData.limit=[435,285,115,215][type]+geo.boundingSphere.radius;
-  m.userData.high=[920,500,130,245][type]+geo.boundingSphere.radius;worldMeshes.push(m);scene.add(m)
+  worldMeshes.push(m);registerTile(m);groupTile(m)
  }
  if(offset!==owners.length)throw Error('立面编号与模型不一致');
  if(k!==src.length)throw Error('校园网格数据不完整')
 }
 function cull(o,high){
- for(const m of worldMeshes){
-  const c=m.geometry.boundingSphere.center,dx=c.x-o.x,dy=c.y-o.y;
-  m.visible=dx*dx+dy*dy<(high?m.userData.high:m.userData.limit)**2
+ // Only reduce sight distance for the broad city blocks hidden in the
+ // ground fog. Keep the skyline in flight and the same nearby vegetation.
+ const reduced=!high&&quality<=.9;
+ for(const m of drawTiles){
+  const bound=m.geometry.boundingSphere,c=bound.center,dx=c.x-o.x,dy=c.y-o.y;
+  const range=high?m.userData.high:reduced?min(m.userData.limit,490+bound.radius):m.userData.limit;
+  m.visible=dx*dx+dy*dy<range*range
  }
 }
 function shadowDisk(radius,width){
@@ -92749,8 +92994,9 @@ const pickRay=new T.Raycaster();
 function pick(start,direction,far,near=.05){
  pickRay.set(start,direction);pickRay.far=far;pickRay.near=near;
  const hits=[];
- for(const mesh of worldMeshes){
-
+ const key=Math.floor(start.x/48)+Math.floor(start.y/48)*512;
+ const tiles=far<=16?pickTiles.get(key):worldMeshes;
+ for(const mesh of tiles||worldMeshes){
   const bound=mesh.geometry.boundingSphere;
   if(start.distanceToSquared(bound.center)>(far+bound.radius)**2)continue;
   if(!pickRay.ray.intersectsSphere(bound))continue;
@@ -93270,7 +93516,7 @@ const cores=(()=>{
   const m=new T.Mesh(g,rubble);m.userData.core=true;m.name='破口 · 断面';
   m.receiveShadow=true;m.matrixAutoUpdate=false;
   m.userData.owners=Array.from(sitesHit);m.userData.cut=cut;
-  scene.add(m);caps.push(m)
+  indexTile(m);scene.add(m);caps.push(m)
  }
  // Retire both the draw call and the raycast, even for bowls originally
  // straddling two buildings. A neighbour keeps only its own surviving face.
@@ -93285,7 +93531,11 @@ const cores=(()=>{
   }
  }
  function intersect(ray,hits){
-  for(const m of caps)if(ray.ray.intersectsSphere(m.geometry.boundingSphere))m.raycast(ray,hits)
+  for(const m of caps){
+   const {center,radius}=m.geometry.boundingSphere;
+   if(ray.ray.origin.distanceToSquared(center)>(ray.far+radius)**2)continue;
+   if(ray.ray.intersectsSphere(m.geometry.boundingSphere))m.raycast(ray,hits)
+  }
  }
  const tasks=[],history=[],retire=[];
  let lastHit=null,showUntil=0;
@@ -96690,7 +96940,71 @@ function makeArmor(scene){
   active=car;car.aim=aim;
   return true
  }
- return {list,launcher,reset,restoreRide,enter,leave,park(){if(active)active.speed=0;active=null},step,animate,shoot,nearby,blocks,rescue,get active(){return active}}
+ // Bake fixed trim together. Instruments stay round at any aspect ratio.
+ function cabin(kind){
+  const air=kind==='plane',truck=kind==='salvo',tank=kind==='tank';
+  const accent=air?0x3682a6:truck?red:tank?0xffa013:0x21c6b3;
+  const panel=new T.Group();
+  const dash=part(panel,({box,tube})=>{
+   box(black,0,1.04,-1.04,2.36,.14,.33);
+   box(accent,0,.958,-.886,2.31,.035,.032);
+   box(steel,0,.965,-.936,2.23,.014,.019);
+   for(const s of [-1,1]){
+    const slope=s*(air?.56:.34);
+    box(black,s*.795,1,-.887,.61,.08,.224,0,slope);
+    box(accent,s*.774,1,-.778,.558,.084,.042,0,slope);
+    box(steel,s*.776,.958,-.852,.43,.03,.05,0,slope);
+    for(let k=-2;k<=2;k++)box(black,s*(.776+.076*k),.939,-.852-.076*k*Math.tan(slope),.037,.009,.056,0,slope);
+    if(air){
+     // Curved canopy bows, kept at the periphery even on a narrow screen.
+     let a=.835,b=-.79;
+     for(const [u,v] of [[.947,-.37],[.995,.05],[.95,.51],[.809,.936],[.65,1.12]]){
+      const angle=atan2(u-a,v-b),len=hypot(u-a,v-b)+.018;
+      box(black,s*(a+u)/2,1,(b+v)/2,.053,.109,len,0,s*angle);
+      box(steel,s*(a+u)/2,.94,(b+v)/2,.017,.029,len,0,s*angle);
+      a=u;b=v
+     }
+    }else if(truck){
+     box(black,s*.977,1,-.22,.074,.1,1.63,0,s*.111);
+     box(accent,s*.985,.962,-.24,.036,.05,1.62,0,s*.111);
+     for(let k=-3;k<4;k++)box(k<1?cyan:steel,s*(.675+.019*k),.941,-.814,.014,.019,.032)
+    }
+   }
+  });
+  const barrel=air||truck?null:part(panel,({tube})=>{
+    for(const x of tank?[0]:[-.062,.062]){
+     const r=tank?.064:.034;
+     tube(black,x,1.87,-.82,r,1.56);
+     tube(accent,x,1.38,-.82,r*1.23,.56);
+     for(const y of [1.73,1.89,2.05])tube(silver,x,y,-.82,r*1.1,.054);
+     tube(steel,x,2.48,-.82,r*1.4,.34);
+     tube(accent,x,2.55,-.82,r*1.44,.071)
+    }
+  });
+  const gauge=part(panel,({tube,box})=>{
+   tube(black,0,0,0,.128,.132);
+   tube(steel,0,-.07,0,.107,.026);
+   tube(glass,0,-.089,0,.092,.022);
+   for(let k=-3;k<=3;k++){
+    const a=k*.61;
+    box(k===3?red:enamel,.071*sin(a),-.101,.071*cos(a),.008,.009,.019,0,a)
+   }
+   tube(silver,0,-.119,0,.015,.016)
+  });
+  const needle=part(gauge,({box})=>box(cyan,0,-.11,.036,.011,.008,.072));
+  const opposite=gauge.clone();panel.add(opposite);
+  gauge.position.set(-.543,.989,-.764);opposite.position.set(.543,.989,-.764);
+  panel.traverse(m=>{m.castShadow=m.receiveShadow=false});
+  panel.userData.instruments=aspect=>{
+   gauge.scale.x=opposite.scale.x=1/aspect;
+   if(barrel)barrel.scale.x=1/aspect;
+   const speed=air?throttle/73:abs(active.speed)/(tank?17.4:truck?21:29);
+   needle.rotation.y=3.66*(speed-.5);
+   opposite.children[0].rotation.y=1.83*(air?(jet.z-148)/67:active.steer)
+  };
+  return panel
+ }
+ return {list,launcher,reset,restoreRide,enter,leave,cabin,park(){if(active)active.speed=0;active=null},step,animate,shoot,nearby,blocks,rescue,get active(){return active}}
 }
 
 </script>
@@ -97455,9 +97769,10 @@ const quest=(()=>{
   if(inAir()){heading=a;bank=0;planeLook=0}
   else{
    const aim=level===1||level===3||level===5;
-   const offset=aim&&!onWheels()?mix(arm,4.5,zoom)*clamp(camera.aspect*.237,.104,.411)*(camera.aspect<.87?1.44:1):0;
+   const offset=aim&&!onWheels()&&!firstPerson?mix(arm,4.5,zoom)*clamp(camera.aspect*.237,.104,.411)*(camera.aspect<.87?1.44:1):0;
    yaw=a-Math.asin(clamp(offset/max(.01,distance),0,.65));
-   pitch=clamp(atan2(target.z-p.z-(onWheels()?4.29:1.86),distance+(onWheels()?9.8:0)),-.45,.45)
+   pitch=firstPerson?clamp(atan2(target.z-p.z-eyeHeight(),distance),-.48,.48):
+                     clamp(atan2(target.z-p.z-(onWheels()?4.29:1.86),distance+(onWheels()?9.8:0)),-.45,.45)
   }
  }
  function radar(ctx,x,y,r){
@@ -97532,6 +97847,7 @@ const quest=(()=>{
  }
  return {init,bind,update,paint,align,radar,reset,page,pick:pickGoal,hit,after,pet,get stage(){return level},get target(){return active()?target:null}}
 })();
+
 </script>
 <script>
 'use strict';
@@ -98015,6 +98331,14 @@ let now=0,paused=false,mode='rpg',night=0,score=0,combo=0,streakUntil=0;
 let hero,plane,shade,fx,grounded=true,yaw=azimuth,pitch=.067,arm=6.15,camLift=0;
 let joyX=0,joyY=0,drag,fireHeld=false,aimHeld=false,zoom=0,planeLook=0;
 let armor,skin='mech',plant=null,phone=false,touchLift=0,closeUp=0;
+let firstPerson=false,viewModel,lookUntil=0,carBoom=1;
+function togglePerspective(){
+ if(paused||busy())return;
+ firstPerson=!firstPerson;
+ carBoom=camRatio=1;camLift=player.z;
+ // Make an immediate second tap use the new reticle ray.
+ renderGame(0);paintUI()
+}
 const pilots={mech:'白隼',ace:'赤翼',cat:'爆米猫'},crew={};
 const onWheels=()=>!!armor?.active;
 const onFoot=()=>!inAir()&&!onWheels();
@@ -98131,7 +98455,7 @@ function choose(next,parked=false){
   sound.hum(true,.27)
  }
  sound.play('click',.58);zoom=aimTurn=0;readyAt=now;gunPitch=pitch;
- mode=next;drag=null;toastUntil=0
+ mode=next;drag=null;toastUntil=0;carBoom=camRatio=1;lookUntil=0
 }
 function interact(){
  if(paused||calling||plant)return;
@@ -98207,7 +98531,16 @@ function drive(dt){
  if(plant)return;
  if(onWheels()){
   yaw+=look*dt*1.84;pitch=clamp(pitch+tilt*dt*1.06,-.48,.48);
-  armor.step(dt,side,gas,yaw,pitch);return
+  const car=armor.active,previous=car.yaw;
+  if(look||drag||aimHeld||fireHeld)lookUntil=now+.6;
+  armor.step(dt,side,gas,yaw,pitch);
+  // Follow steering, but keep the sight independent during a manual pan.
+  if(now>=lookUntil){
+   yaw+=angle(car.yaw-previous);
+   if(gas>0&&abs(car.speed)>2)yaw+=angle(car.yaw-yaw)*(1-exp(-dt*2.4));
+   car.aim=yaw
+  }
+  return
  }
  yaw+=look*dt*1.84;pitch=clamp(pitch+tilt*dt*1.06,-.83,.84);
  const sprint=held('ShiftLeft')||held('ShiftRight')||(coarse&&hypot(joyX,joyY)>.92);
@@ -98308,12 +98641,14 @@ function tickPlant(){
  if(plant.progress<.8)return;
  if(!plant.mesh){
   plant.mesh=Toys.charge();scene.add(plant.mesh);
-  plant.origin=hero.device.getWorldPosition(new V());
-  plant.rotation=hero.device.getWorldQuaternion(new T.Quaternion())
+  const device=firstPerson&&viewModel?.held()||hero.device;
+  plant.origin=device.getWorldPosition(new V());
+  plant.rotation=device.getWorldQuaternion(new T.Quaternion());
+  plant.size=device.getWorldScale(new V()).x
  }
  const {mesh,origin,rotation,pos,target}=plant,t=ease((plant.progress-.8)*5);
  mesh.position.lerpVectors(origin,pos,t);mesh.position.z+=sin(t*PI)*.062;mesh.quaternion.slerpQuaternions(rotation,target,t);
- mesh.scale.setScalar(mix(.61,.84,t));
+ mesh.scale.setScalar(mix(plant.size,.84,t));
  if(plant.progress<1)return;
  charges.push({mesh,at:now,wall:plant.wall});plant=null;
  fireHeld=false;readyAt=now+.09;
@@ -98457,6 +98792,95 @@ function liftForTerrain(origin,offset){
  }
  offset.z=min(offset.z+7,lift)
 }
+const eyeHeight=()=>onWheels()?(mode==='salvo'?2.53:2.16):1.59;
+function pilotView(dt){
+ const air=inAir(),ride=onWheels();
+ let pos,dir,fov;
+ if(air){
+  targetBelow();
+  pos=jet.clone();
+  // A downward-facing cockpit sight keeps the actual ground marker visible.
+  dir=F(heading,-.83+.74*planeLook);
+  fov=72-zoom*12
+ }else{
+  const pivot=ride?armor.active.pos:player;
+  pos=pivot.clone();pos.z+=eyeHeight();
+  if(!ride){
+   closeUp=clamp(closeUp+(plant?2.75:-3.2)*dt,0,1);
+   camLift=decay(camLift,player.z,grounded?24:15,dt);
+   pos.z+=clamp(camLift-player.z,-.13,.06)-.54*ease(closeUp)
+  }
+  dir=F(yaw,mix(pitch,plant?.wall ? .01 : -.74,ease(closeUp)));
+  fov=(ride?68:71)-zoom*32+kick*1.6
+ }
+ return {pos,at:pos.clone().addScaledVector(dir,30),fov}
+}
+// Reuse the actual toy meshes, with the same daylight and lighting as the world.
+// They live in front of the lens and never enter world picking or collisions.
+function cockpit(){
+ const basis=new T.Quaternion().setFromAxisAngle(new V(1,0,0),-PI/2);
+ const root=new T.Group(),models={};
+ root.name='第一人称';scene.add(root);
+ let current;
+ function hand(model,grip,point){
+  const palm=hero.root.getObjectByName(skin+' • '+grip).clone();
+  const arm=hero.root.getObjectByName(skin+' • sleeve').clone();
+  palm.visible=arm.visible=true;
+  palm.scale.setScalar(1.48);palm.position.copy(point);
+  const v=new V(),inv=new T.Quaternion();
+  model.userData.reach=()=>{
+   arm.position.set(.859,.552,-.917).sub(model.position)
+      .applyQuaternion(inv.copy(model.quaternion).invert()).divide(model.scale);
+   v.subVectors(arm.position,point);
+   arm.scale.set(1.38,1.38,v.length()/.267);
+   arm.quaternion.setFromUnitVectors(Z,v.normalize())
+  };
+  model.add(arm,palm)
+ }
+ function select(key){
+  if(current)root.remove(current);
+  if(!models[key]){
+   const model=mode==='rpg'?hero.root.getObjectByName('Pop launcher').clone():
+               mode==='c4'?Toys.charge():armor.cabin(mode);
+   if(mode==='c4')hand(model,'cradle',new V(.492,-.057,.136));
+   else if(mode==='rpg')hand(model,'gloves',new V(.065,.218,-.317));
+   model.traverse(m=>{m.castShadow=m.receiveShadow=false});
+   models[key]=model
+  }
+  current=models[key];current.visible=true;root.add(current)
+ }
+ function update(){
+  root.visible=firstPerson&&!phone&&!busy()&&!plant?.mesh;
+  if(!root.visible)return;
+  const key=onFoot()?mode+skin:mode;
+  if(models[key]!==current||!current)select(key);
+  const cone=Math.tan(camera.fov*PI/360),a=camera.aspect;
+  root.position.copy(camera.position);root.quaternion.copy(camera.quaternion).multiply(basis);
+  if(onFoot()){
+   root.scale.set(.22*cone,.22,.22*cone);
+   const walk=min(1,hypot(velocity.x,velocity.y)*.14)*(grounded?1:0),x=min(.72,a*.52);
+   const bob=walk*.021*sin(now*15);
+   if(mode==='rpg'){
+    current.position.set(x-.27*zoom+walk*.025*sin(now*7.5),1.12-kick*.087,-.672+bob+kick*.05-.05*zoom);
+    current.rotation.set(.12+kick*.06,0,.195-.12*zoom,'ZXY');
+    current.scale.set(.833,.52,.833)
+   }else{
+    const t=plant?ease(plant.progress/.81):0;
+    current.position.set(x*(1-t),1.12+t*.09,-.742+bob+.41*t);
+    current.rotation.set(.795-.6*t,0,.12*(1-t));
+    current.scale.set(.825,.825*cone,.825)
+   }
+   current.userData.reach()
+  }else{
+   root.scale.set(.23*cone*a,.23,.23*cone);
+   current.position.z=-.042*kick-.086*zoom;
+   current.rotation.y=inAir()?bank*.078:armor.active.roll*.42;
+   current.userData.instruments(a)
+  }
+ }
+ update.held=()=>current===models['c4'+skin]&&root.visible?current:null;
+ return update
+}
 function groundCamera(dt){
  camLift=decay(camLift,player.z,grounded?20:11,dt);
  const under=shelter.ceiling(player.x,player.y,player.z);
@@ -98516,35 +98940,49 @@ function groundCamera(dt){
  }
  return {pos,at,fov:57+kick*3-zoom*23-kneel*16}
 }
-function armorCamera(){
+const boomRay=new T.Raycaster();
+function armorCamera(dt){
  const car=armor.active;
  const salvo=mode==='salvo';
- const back=(camera.aspect<.87?(salvo?18:14):(salvo?12.1:9.8)) - zoom*1.3;
+ // Leave the bottom band for the touch loadout and keep the rear wheels
+ // clear of the steering pad. Maintain the same centre sight direction.
+ const touchWide=coarse&&camera.aspect>=1;
+ const back=touchWide?(salvo?17.9+zoom*8:11.45+zoom*5):
+  (camera.aspect<.87?(salvo?18:14):(salvo?12.1:9.8))-zoom*1.3;
  const eye=car.pos.clone().addScaledVector(Z,2.55);
  const desired=eye.clone().addScaledVector(F(yaw),-back);
  desired.z+=1.74-clamp(pitch+.115,-.45,.14)*back;
  if(salvo){
   desired.z+=2.68-.25*zoom+max(0,-pitch-.13)*1.65;
-  desired.addScaledVector(right(yaw),(camera.aspect>.9?3.24:1.21)+zoom*.91)
+  desired.addScaledVector(right(yaw),(touchWide?2.62:camera.aspect>.9?3.24:1.21)+zoom*.91)
  }
  const viewOffset=desired.clone().sub(eye);
  liftForTerrain(eye,viewOffset);desired.copy(eye).add(viewOffset);
- let pos=desired;
- for(let i=1;i<=20;i++){
-  const q=eye.clone().lerp(desired,i/20);
-  if(cores.obstructed(q.x,q.y,q.z)){
-   pos=eye.clone().lerp(desired,max(0,(i-1)/20));break
+ if(salvo)desired.z=max(desired.z,car.pos.z+5.85+back*max(0,-pitch));
+ // Sweep the final boom (including the high launcher offset and both sides
+ // of the near plane). Pull in immediately, extend smoothly after a corner.
+ const axis=right(yaw).multiplyScalar(.24),q=new V();
+ const length=desired.distanceTo(eye),steps=Math.ceil(length/.31);
+ let safe=1;
+ for(let i=1;i<=steps;i++){
+  q.lerpVectors(eye,desired,i/steps);
+  const {x,y,z}=q,sheet=shelter.surface(x,y);
+  if(cores.obstructed(x,y,z)||cores.obstructed(x+axis.x,y+axis.y,z)||
+     cores.obstructed(x-axis.x,y-axis.y,z)||sheet&&z>=sheet.bottom-.24&&z<=sheet.top+.24||
+     height(x,y)+.28>z){
+   safe=max(0,(i-2)/steps);break
   }
  }
- if(salvo){
-  // Where a wall shortens the boom, look over the rack instead of into it.
-  const reach=hypot(pos.x-eye.x,pos.y-eye.y);
-  const targetHeight=car.pos.z+5.85+reach*max(0,-pitch);
-  pos.z=max(pos.z,targetHeight);
-  if(reach<4.6)pos.copy(car.pos).addScaledVector(Z,5.26)
- }
+ carBoom=min(safe,decay(carBoom,safe,8,dt));
+ // A thin roadside sign crossing the boom should not cause an abrupt
+ // close-up or intercept the aim ray behind the car. signs.update restores it.
+ boomRay.far=length*carBoom;
+ boomRay.set(eye,q.subVectors(desired,eye).normalize());
+ const panel=signs.pick(boomRay);
+ if(panel)panel.object.parent.visible=false;
+ const pos=eye.lerp(desired,carBoom);
  const at=pos.clone().addScaledVector(F(yaw,pitch),35);
- return {pos,at,fov:61-zoom*28+kick*2}
+ return {pos,at,fov:61-zoom*(touchWide?19:28)+kick*2}
 }
 function flightCamera(){
  const forward=F(heading);
@@ -98573,11 +99011,16 @@ function renderGame(dt){
  lastYaw=yaw;armor.animate(dt,yaw,pitch);
  plane.root.visible=high;plane.root.position.copy(jet);
  plane.root.rotation.set(climb*.004,bank*.77,-heading,'ZXY');plane.animate(dt,throttle,airMode);
- const {pos,at,fov}=high?flightCamera():onWheels()?armorCamera():groundCamera(dt);
- if(shake>.002){pos.x+=shake*sin(91*now);pos.z+=shake*cos(68*now);at.y+=shake*sin(34*now)}
+ const internal=firstPerson&&!busy();
+ const {pos,at,fov}=internal?pilotView(dt):high?flightCamera():onWheels()?armorCamera(dt):groundCamera(dt);
+ if(internal){hero.root.visible=plane.root.visible=shade.visible=false}
+ if(shake>.002){
+  const amount=internal?min(.045,shake*.36):min(.23,shake);
+  pos.x+=amount*sin(91*now);pos.z+=amount*cos(68*now);at.y+=amount*sin(34*now)
+ }
  // Remove parked vehicles only while they block the view back to the pilot.
  for(const car of armor.list){
-  let visible=true;
+  let visible=car!==armor.active||!internal&&carBoom>(mode==='salvo'?.44:.35);
   if(!high&&car!==armor.active){
    const origin=onWheels()?armor.active.pos:player,dx=pos.x-origin.x,dy=pos.y-origin.y;
    const s=sin(car.yaw),c=cos(car.yaw);
@@ -98589,20 +99032,23 @@ function renderGame(dt){
   }
   car.root.visible=car.shade.visible=visible
  }
- camera.near=high?1.2:.32;camera.position.copy(pos);camera.lookAt(at);camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ camera.near=internal?.094:high?1.2:.32;camera.position.copy(pos);camera.lookAt(at);camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ if(internal&&!viewModel)viewModel=cockpit();
+ viewModel?.();
  scene.fog.density=high?.00163:.0037;
  sky.position.copy(pos);
  const focus=high?jet:calling?pos:onWheels()?armor.active.pos:player;
  updateShadows(focus,high);
- sky.renderOrder=high?1:-1;
  debris.view(focus,high);life.update(dt,focus,high);quest.update();
  elapsed.value=now;cull(focus,high);fx.illuminate(flash);
  renderer.render(scene,camera)
 }
-let last=0,frames=0,sampleTime=0,fps=0;
+let last=0,frames=0,sampleTime=0,fps=0,fastWindows=0;
+const fullQuality=quality;
+let smoothGraphics=false;
 function loop(ms){
  const dt=last?clamp((ms-last)/1000,0,.1):.016;last=ms;
- if(paused||document.hidden)return;
+ if(paused||document.hidden){sampleTime=frames=fastWindows=0;return}
  now+=dt;elapsed.value=now;
  const steps=Math.ceil(dt*90);
  for(let i=0;i<steps;i++)drive(dt/steps);
@@ -98614,9 +99060,16 @@ function loop(ms){
  if(!sampleTime)sampleTime=ms;
  if(ms-sampleTime>1600){
   fps=round(frames*1000/(ms-sampleTime));frames=0;sampleTime=ms;
-  if(fps<27&&quality>.85){quality=max(.84,quality-.14);resize()}
+  // A sustained slowdown gets a quick response. Recover slowly to avoid
+  // bouncing between two render sizes or counting time in the pause menu.
+  fastWindows=fps>=56?fastWindows+1:0;
+  const floor=smoothGraphics?.70:.80,ceiling=smoothGraphics?.86:fullQuality;
+  const target=fps<(coarse?35:44)?max(floor,quality-.15):
+   fastWindows>=5?min(ceiling,quality+.1):quality;
+  if(target!==quality){quality=target;fastWindows=0;resize()}
  }
 }
+
 </script>
 <script>
 'use strict';
@@ -99105,10 +99558,139 @@ const capsule=(()=>{
 </script>
 <script>
 'use strict';
+// One pointer can drive and a second can aim, including on a held fire button.
+const thumbs=(()=>{
+ let stick=null,route='',padBounds;
+ const arrows=new Map(),buttons=new Map(),holds=new Map();
+ const dir={forward:[0,1],back:[0,-1],left:[-1,0],right:[1,0]};
+ function centerStick(){
+  stick=null;joyX=joyY=0;
+  ui.joystick.classList.remove('engaged');
+  ui.joystick.style.transform='';
+  ui.joystick.firstElementChild.style.transform=''
+ }
+ function steer(e){
+  if(stick?.id!==e.pointerId)return;
+  const x=e.clientX-stick.x,y=e.clientY-stick.y,r=hypot(x,y),extent=stick.r;
+  const distance=clamp((r/extent-.095)/.905,0,1);
+  joyX=x*distance/max(.001,r);joyY=-y*distance/max(.001,r);
+  ui.joystick.firstElementChild.style.transform='translate3d('+joyX*extent+'px,'+(-joyY*extent)+'px,0)'
+ }
+ function grab(e,floating){
+  if(stick||!onFoot()||paused||busy())return;
+  const el=ui.joystick,r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+  let cx=x,cy=y;
+  if(floating){
+   // Follow a thumb that lands outside the ring, without throwing it off-screen.
+   cx=clamp(e.clientX,r.width*.38,innerWidth*.38);
+   cy=clamp(e.clientY,innerHeight*.36,innerHeight-r.height*.35);
+   el.style.transform='translate3d('+(cx-x)+'px,'+(cy-y)+'px,0)'
+  }
+  e.preventDefault();el.setPointerCapture(e.pointerId);
+  el.classList.add('engaged');
+  stick={id:e.pointerId,x:cx,y:cy,r:r.width*.305};steer(e)
+ }
+ function syncPad(){
+  let x=0,y=0;
+  for(const pair of arrows.values()){x+=pair[0];y+=pair[1]}
+  joyX=clamp(x,-1,1);joyY=clamp(y,-1,1);
+  for(const [k,el] of buttons){
+   const [a,b]=dir[k];
+   el.classList.toggle('pressed',a*joyX+b*joyY>0)
+  }
+ }
+ function slidePad(e){
+  if(!arrows.has(e.pointerId))return;
+  const r=padBounds;
+  const x=(e.clientX-r.left)/r.width-.5,y=.5-(e.clientY-r.top)/r.height;
+  const d=hypot(x,y);
+  // Diagonals keep the throttle down while the same thumb steers.
+  const component=v=>d>.101&&abs(v)>.42*d?Math.sign(v):0;
+  arrows.set(e.pointerId,[component(x),component(y)]);syncPad()
+ }
+ function startLook(e){
+  if(drag||paused||busy())return;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY}
+ }
+ function moveLook(e){
+  if(drag?.id!==e.pointerId)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  drag.x=e.clientX;drag.y=e.clientY;
+  if(dx||dy)lookAround(dx,dy,clamp(4.2/innerWidth,.0038,.007))
+ }
+ function stopLook(e){
+  if(drag?.id===e.pointerId)drag=null
+ }
+ function hold(el,on,off,canAim=false){
+  el.onpointerdown=e=>{
+   if(paused||busy()||holds.has(el))return;
+   e.preventDefault();el.setPointerCapture(e.pointerId);holds.set(el,{id:e.pointerId,off});
+   if(canAim)startLook(e);
+   on()
+  };
+  if(canAim)el.onpointermove=moveLook;
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
+   if(holds.get(el)?.id!==e.pointerId)return;
+   holds.delete(el);stopLook(e);off()
+  }
+ }
+ function reset(){
+  for(const {off} of holds.values())off();
+  holds.clear();arrows.clear();syncPad();centerStick();drag=null;touchLift=0;
+  ui.quickCrew.hidden=true
+ }
+ function bind(){
+  canvas.onpointerdown=e=>{
+   if(e.pointerType==='mouse'||paused||busy())return;
+   if(coarse&&onFoot()&&e.clientX<innerWidth*.39&&e.clientY>innerHeight*.34){
+    grab(e,true);return
+   }
+   e.preventDefault();canvas.setPointerCapture(e.pointerId);startLook(e)
+  };
+  canvas.onpointermove=moveLook;
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=stopLook;
+  const stickEl=ui.joystick,pad=ui.drivePad;
+  stickEl.onpointerdown=e=>grab(e,false);
+  stickEl.onpointermove=steer;
+  stickEl.onpointerup=stickEl.onpointercancel=stickEl.onlostpointercapture=e=>{
+   if(stick?.id===e.pointerId)centerStick()
+  };
+  for(const el of pad.querySelectorAll('button'))buttons.set(el.dataset.dir,el);
+  pad.onpointerdown=e=>{
+   if(paused||busy()||onFoot())return;
+   e.preventDefault();pad.setPointerCapture(e.pointerId);padBounds=pad.getBoundingClientRect();
+   const k=e.target.closest('button')?.dataset.dir;
+   arrows.set(e.pointerId,dir[k]||[0,0]);
+   if(k)syncPad();else slidePad(e)
+  };
+  pad.onpointermove=slidePad;
+  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
+   if(arrows.delete(e.pointerId))syncPad()
+  };
+  hold(ui.fire,fireStart,fireEnd,true);
+  hold(ui.scope,scopeStart,()=>aimHeld=false,true);
+  hold(ui.rise,()=>touchLift=1,()=>{if(touchLift===1)touchLift=0});
+  hold(ui.lower,()=>touchLift=-1,()=>{if(touchLift===-1)touchLift=0});
+  if(coarse)window.addEventListener('resize',reset)
+ }
+ function update(){
+  const next=onFoot()?'walk':inAir()?'air':mode;
+  if(next===route)return;
+  if(route)reset();
+  route=next;ui.hud.dataset.travel=route;
+  ui.drivePad.hidden=onFoot()||!coarse;
+  ui.joystick.hidden=!onFoot()
+ }
+ return {bind,reset,update}
+})();
+
+</script>
+<script>
+'use strict';
 const ui={},slots=['rpg','c4','plane','tank','ifv','salvo'];
 // Resolve the locale while loading so the first hit doesn't pay its setup cost.
 const formatScore=new Intl.NumberFormat('en-US').format;
-let toastUntil=0,awardUntil=0,stickId;
+let toastUntil=0,awardUntil=0;
 function announce(text,seconds=1.6){
  ui.toast.textContent=text;toastUntil=now+seconds
 }
@@ -99119,11 +99701,11 @@ function popScore(gain,chain,won){
  awardUntil=now+(won?2:1.25);
  ui.award.animate([{scale:'.6',opacity:.25},{scale:'1.15',opacity:1,offset:.5},{scale:'1'}],{duration:290})
 }
-function resetUI(){awardUntil=toastUntil=0}
-let locked=false,relativeFallback=false;
+function resetUI(){awardUntil=toastUntil=0;lastMap=-1}
+let locked=false,relativeFallback=false,lookSpeed=1;
 function releaseInput(){
- keys.clear();drag=null;fireHeld=aimHeld=false;stickId=null;
- touchLift=joyX=joyY=0;cancelPlant();$('#joystick i').style.transform=''
+ keys.clear();thumbs.reset();fireHeld=aimHeld=false;
+ cancelPlant()
 }
 function capture(){
  if(coarse||paused||locked)return;
@@ -99156,7 +99738,8 @@ function toggleAudio(){
 }
 function lookAround(dx,dy,speed){
  if(paused||busy()||plant||phone)return;
- const factor=speed*(1-zoom*.53);
+ if(onWheels())lookUntil=now+1.2;
+ const factor=speed*lookSpeed*(1-zoom*.53);
  if(inAir()){
   heading+=dx*factor*.68;planeLook=clamp(planeLook-dy*factor*.65,-.19,.25)
  }else{
@@ -99206,6 +99789,7 @@ function bindControls(){
   if(paused||e.ctrlKey&&!inAir())return;
   keys.add(k);
   if(k.startsWith('Control')&&inAir()&&!desktop)announce('浏览器中请用 C 下降，避免 Ctrl + W 关闭页面',2.8);
+  if(k==='KeyX')togglePerspective();
   if(k==='KeyB')toggleAudio();
   if(k==='KeyG')quest.align();
   if(k==='KeyV')rescuePlayer();
@@ -99228,6 +99812,7 @@ function bindControls(){
   if(e.button===2)scopeStart()
  };
  document.addEventListener('mouseup',e=>{
+  if(e.sourceCapabilities?.firesTouchEvents)return;
   if(e.button===0)fireEnd();
   if(e.button===2)aimHeld=false
  });
@@ -99237,19 +99822,6 @@ function bindControls(){
  document.addEventListener('mousemove',e=>{
   if(locked||relativeFallback&&e.target===canvas)lookAround(e.movementX,e.movementY,.00285)
  });
- canvas.onpointerdown=e=>{
-  if(e.pointerType==='mouse'||paused||busy()||drag)return;
-  e.preventDefault();canvas.setPointerCapture(e.pointerId);
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY}
- };
- canvas.onpointermove=e=>{
-  if(drag?.id!==e.pointerId)return;
-  lookAround(drag.x-e.clientX,drag.y-e.clientY,.0061);
-  drag.x=e.clientX;drag.y=e.clientY
- };
- canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-  if(drag?.id===e.pointerId)drag=null
- };
  canvas.addEventListener('wheel',e=>{
   e.preventDefault();if(onFoot()&&!paused)arm=clamp(arm+e.deltaY*.003,3.6,9)
  },{passive:false})
@@ -99263,6 +99835,7 @@ function portraits(){
  const render=new T.WebGLRenderer({alpha:true,antialias:true});render.setSize(270,300);
  const cards=[...ui.crew.children];
  function select(id){
+  for(const item of ui.quickCrew.children)item.setAttribute("aria-pressed",item.dataset.pilot===id);
   cards.forEach(el=>{
    const selected=el.dataset.pilot===id;
    el.setAttribute('aria-pressed',selected);
@@ -99274,23 +99847,46 @@ function portraits(){
   studio.add(model.root);model.animate(0,0,true,'idle',0,0);
   render.render(studio,lens);el.firstChild.src=render.domElement.toDataURL();
   studio.remove(model.root);
-  el.onclick=()=>{setPilot(id);select(id);sound.play('click',.6);renderGame(0)}
+  const pick=()=>{setPilot(id);select(id);sound.play('click',.6);ui.quickCrew.hidden=true;renderGame(0)};
+  el.onclick=pick;
+  if(coarse){
+   const button=document.createElement('button');
+   button.dataset.pilot=id;button.onclick=pick;
+   const label=document.createElement('span');label.textContent=pilots[id];
+   button.append(el.firstChild.cloneNode(),label);ui.quickCrew.append(button)
+  }
  }
  select(skin);render.dispose()
 }
-function holdButton(el,on,off){
- let id=null;
- el.onpointerdown=e=>{
-  if(id!==null||busy())return;
-  e.preventDefault();el.setPointerCapture(e.pointerId);id=e.pointerId;on()
+function preferences(){
+ const sensitivity=()=>{
+  lookSpeed=ui.sensitivity.valueAsNumber/100;
+  ui.lookSpeed.value=ui.sensitivity.value+'%'
  };
- el.onpointerup=el.onpointercancel=el.onlostpointercapture=e=>{
-  if(id===e.pointerId){id=null;off()}
+ function qualityMode(smooth){
+  smoothGraphics=smooth;
+  ui.graphics.textContent=smooth?'画质　流畅':'画质　自动';
+  ui.graphics.setAttribute('aria-pressed',smooth);
+  const scale=smooth?.86:fullQuality;
+  if(quality!==scale){quality=scale;resize()}
+  fastWindows=frames=sampleTime=0
+ }
+ try{
+  ui.sensitivity.value=localStorage.getItem('sut.look')||'100';
+  qualityMode(localStorage.getItem('sut.graphics')==='smooth')
+ }catch{}
+ sensitivity();
+ ui.sensitivity.oninput=()=>{
+  sensitivity();try{localStorage.setItem('sut.look',ui.sensitivity.value)}catch{}
+ };
+ ui.graphics.onclick=()=>{
+  qualityMode(!smoothGraphics);
+  try{localStorage.setItem('sut.graphics',smoothGraphics?'smooth':'auto')}catch{}
  }
 }
 function initUI(){
  document.querySelectorAll('[id]').forEach(node=>ui[node.id]=node);
- portraits();quest.bind();campusMap.init();
+ preferences();portraits();quest.bind();campusMap.init();
  ui.payload.onclick=switchPayload;
  ui.journalClose.onclick=resume;
  const photos=ui.memoryPhoto.querySelectorAll('img');
@@ -99326,26 +99922,19 @@ function initUI(){
  const musicLabel=()=>ui.music.textContent='背景音乐　'+(sound.music?'开':'关');
  ui.music.onclick=()=>{sound.toggleMusic();musicLabel()};musicLabel();ui.downKey.textContent=desktop?"Ctrl / C":"C";
  for(const id of slots)ui[id].onclick=()=>choose(id);
- ui.pause.onclick=ui.avatar.onclick=()=>setPause(true);ui.resume.onclick=resume;
+ ui.pause.onclick=()=>setPause(true);ui.resume.onclick=resume;
+ ui.avatar.onclick=()=>{
+  if(!coarse){setPause(true);return}
+  ui.quickCrew.hidden=!ui.quickCrew.hidden
+ };
+ document.addEventListener('pointerdown',e=>{
+  if(!ui.quickCrew.hidden&&!e.target.closest('#quickCrew,#avatar'))ui.quickCrew.hidden=true
+ },true);
  ui.reset.onclick=()=>{clearPlay();capture()};ui.restart.onclick=clearPlay;ui.day.onclick=switchTime;
  ui.dial.onclick=()=>phone?phone=false:handset();ui.connect.onclick=dial;
  ui.jump.onclick=jump;ui.audio.onclick=toggleAudio;ui.interact.onclick=interact;
- holdButton(ui.fire,fireStart,fireEnd);
- holdButton(ui.scope,scopeStart,()=>aimHeld=false);
- holdButton(ui.rise,()=>touchLift=1,()=>touchLift=0);
- holdButton(ui.lower,()=>touchLift=-1,()=>touchLift=0);
- function stick(e){
-  if(stickId!==e.pointerId)return;
-  const r=ui.joystick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
-  const size=r.width*.31,scale=1/max(size,hypot(x,y));
-  joyX=x*scale;joyY=-y*scale;
-  $('#joystick i').style.transform='translate('+joyX*size+'px,'+(-joyY*size)+'px)'
- }
- ui.joystick.onpointerdown=e=>{stickId=e.pointerId;ui.joystick.setPointerCapture(stickId);stick(e)};
- ui.joystick.onpointermove=stick;
- ui.joystick.onlostpointercapture=ui.joystick.onpointercancel=ui.joystick.onpointerup=e=>{
-  if(stickId!==e.pointerId)return;stickId=null;joyX=joyY=0;$('#joystick i').style.transform=''
- };
+ ui.perspective.onclick=togglePerspective;
+ thumbs.bind();
  for(let i=0;i<MAX_PINS;i++){
   const el=document.createElement('div');el.className='pin';ui.pins.append(el)
  }
@@ -99378,9 +99967,20 @@ function pin(node,position,offset=0){
  node.hidden=abs(v.x)>1||abs(v.y)>1||abs(v.z)>1;
  node.style.left=(1+v.x)*50+'%';node.style.top=((1-v.y)*innerHeight*.5-offset)+'px'
 }
-let hintKey='';
+let hintKey='',lastMap=-1,mapMode='',lastPerspective;
+function writeText(node,value){
+ const str=String(value);
+ if(node.textContent!==str)node.textContent=str
+}
 function paintUI(){
+ thumbs.update();
  if(clean)return;
+ if(lastPerspective!==firstPerson){
+  lastPerspective=firstPerson;
+  ui.perspective.setAttribute('aria-pressed',firstPerson);
+  ui.perspective.setAttribute('aria-label',firstPerson?'切换至第三人称':'切换至第一人称');
+  ui.perspective.title=(firstPerson?'切换至第三人称':'切换至第一人称')+' (X)'
+ }
  quest.paint();cores.meter();
  const armed=mode==='salvo';
  const wait=max(0,armor.launcher.loaded-now);
@@ -99391,11 +99991,11 @@ function paintUI(){
  ui.hud.classList.toggle('film',busy());ui.hud.classList.toggle('ads',zoom>.6&&!busy());
  ui.toast.hidden=now>=toastUntil;ui.award.hidden=now>=awardUntil;
  ui.award.style.opacity=clamp((awardUntil-now)*4,0,1);
- ui.score.textContent=String(score).padStart(6,'0');
+ writeText(ui.score,String(score).padStart(6,'0'));
  const stars=ui.mission.querySelectorAll('svg');
  ['rpg','c4','nuke','tank','ifv','salvo'].forEach((id,i)=>stars[i].classList.toggle('lit',completed.has(id)));
- ui.mission.firstElementChild.textContent=completed.size===6?'挑战达成':'全能挑战';
- ui.count.textContent=n;
+ writeText(ui.mission.firstElementChild,completed.size===6?'挑战达成':'全能挑战');
+ writeText(ui.count,n);
  ui.c4.title='已安装 '+n+' 枚 · 不限数量';
  for(const id of slots){
   const btn=ui[id];
@@ -99403,17 +100003,17 @@ function paintUI(){
   const left=id==='salvo'?wait:id==='plane'?airReady-now:id===mode?readyAt-now:0;
   btn.lastElementChild.style.transform='scaleX('+clamp(left/(id==='salvo'?salvoDelay:id==='plane'?loadTime[airMode]:reloadTime()),0,1)+')'
  }
- ui.fire.lastElementChild.textContent=armed?(wait?reload:battery.repeating?'连发':'发射'):air?(airReady>now?(airReady-now).toFixed(1)+'s':airMode==='nuke'?'投弹':'发射'):phone?'拨号':mode==='c4'?'安装':'发射';
+ writeText(ui.fire.lastElementChild,armed?(wait?reload:battery.repeating?'连发':'发射'):air?(airReady>now?(airReady-now).toFixed(1)+'s':airMode==='nuke'?'投弹':'发射'):phone?'拨号':mode==='c4'?'安装':'发射');
  // Keep pointer capture while reloading so release and cancel always arrive.
  ui.fire.disabled=busy()||air&&airReady>now;
  ui.jump.hidden=!onFoot()||phone;ui.dial.hidden=!onFoot()||!n||!!plant;
- ui.dial.lastElementChild.textContent=phone?'收起':'手机';
+ writeText(ui.dial.lastElementChild,phone?'收起':'手机');
  ui.scope.hidden=air||phone||mode==='c4';
  const byBoard=onFoot()&&!recover&&!near;
  const readWall=byBoard&&signs.nearWall(player),readLetter=byBoard&&letter.near(player);
  const pet=onFoot()&&!recover&&!near&&life.near(player);
  ui.interact.hidden=phone||!!plant||onFoot()&&!near&&!recover&&!pet&&!readLetter&&!readWall;
- ui.interact.textContent=readWall?'留言':readLetter?'读信':air?'落地':car?'下车':near?'上车':pet?'互动':'回收';
+ writeText(ui.interact,readWall?'留言':readLetter?'读信':air?'落地':car?'下车':near?'上车':pet?'互动':'回收');
  ui.lower.hidden=ui.rise.hidden=!air;
  ui.install.hidden=!plant;
  if(plant){
@@ -99429,21 +100029,21 @@ function paintUI(){
   ui.connect.disabled=!!calling
  }
  ui.airInfo.hidden=!(air||car)||busy();
- if(air||car)ui.airInfo.textContent=air?round(throttle*3.6)+' km/h　↑ '+round(jet.z)+' m':
-  (armed?'喀秋莎':mode==='tank'?'坦克':'步战车')+'　'+round(abs(armor.active.speed)*3.6)+' km/h';
+ if(air||car)writeText(ui.airInfo,air?round(throttle*3.6)+' km/h　↑ '+round(jet.z)+' m':
+  (armed?'喀秋莎':mode==='tank'?'坦克':'步战车')+'　'+round(abs(armor.active.speed)*3.6)+' km/h');
  ui.salvoInfo.hidden=!armed;
  if(armed){
   ui.salvoInfo.classList.toggle('cooling',!!wait);
-  ui.rounds.textContent=wait?'装填 '+reload:(battery.repeating?'连发':'点射')+'　'+battery.remaining+' / 100';
+  writeText(ui.rounds,wait?'装填 '+reload:(battery.repeating?'连发':'点射')+'　'+battery.remaining+' / 100');
   ui.roundFill.style.transform='scaleX('+(wait?1-wait/salvoDelay:battery.remaining/100)+')'
  }
  ui.payload.hidden=!air;
  if(air){
   const title=airMode==='nuke'?'核弹':'对地导弹';
-  ui.payload.querySelector('span').textContent=title;
+  writeText(ui.payload.querySelector('span'),title);
   ui.payload.classList.toggle('heavy',airMode==='nuke');
   ui.payload.lastElementChild.style.transform='scaleX('+clamp(1-(airReady-now)/loadTime[airMode],0,1)+')';
-  ui.landing.firstElementChild.textContent=airReady>now?'装填 '+(airReady-now).toFixed(1)+' s':title+'落点'
+  writeText(ui.landing.firstElementChild,airReady>now?'装填 '+(airReady-now).toFixed(1)+' s':title+'落点')
  }
  ui.reticle.hidden=air||busy()||phone||!!plant;
  ui.landing.hidden=true;if(air)pin(ui.landing,dropPoint);
@@ -99454,14 +100054,14 @@ function paintUI(){
   if(idx<n&&!air){pin(el,charges[idx].mesh.position,38);el.textContent='C4 · '+(idx+1)}
  }
  const key=mode+airMode+readWall+readLetter+pet+!!n+free+near+phone+!!plant+recover;
- ui.hint.hidden=busy()||!!plant;
+ ui.hint.hidden=busy()||!!plant||coarse&&mode!=='c4'&&!phone;
  if(hintKey!==key){
   hintKey=key;
   let msg;
   if(armed)msg=coarse?'滑动瞄准　轻点单发　按住连发':free?'<b>点击画面</b> 接管鼠标　<b>F</b> 下车':'<b>WASD</b> 驾驶　<b>右键</b> 瞄准　<b>左键</b> 轻点单发 / 按住连发　<b>F</b> 下车';
   else if(readWall&&!plant&&!phone)msg=coarse?'点留言，打开时光留言墙':'<b>F</b> 打开时光留言墙';
   else if(readLetter&&!plant&&!phone)msg=coarse?'点读信，看看金鳞的来信':'<b>F</b> 阅读金鳞的来信';
-  else if(coarse)msg=phone?'点绿色听筒拨号':air?'摇杆驾驶　点载荷切换':car?'摇杆驾驶　滑动瞄准　按住发射':
+  else if(coarse)msg=phone?'点绿色听筒拨号':air?'方向键驾驶　点载荷切换':car?'方向键驾驶　滑动瞄准':
    mode==='c4'?'长按安装　点手机拨号':'摇杆移动　滑动转向　按住发射';
   else if(free)msg='<b>点击画面</b> 接管鼠标　<b>Tab</b> 选角色';
   else if(phone)msg='<b>左键 / E</b> 拨号　<b>右键</b> 收起';
@@ -99473,7 +100073,10 @@ function paintUI(){
   else msg='<b>WASD</b> 移动　<b>右键</b> 瞄准　<b>左键</b> 发射　<b>Tab</b> 菜单';
   ui.hint.innerHTML=msg
  }
- mapDraw()
+ // Radar is a small 2D overlay. Keep aiming and movement at full render rate.
+ if(!busy()&&(mapMode!==mode||now<lastMap||now-lastMap>=1/(air?24:18))){
+  mapDraw();lastMap=now;mapMode=mode
+ }
 }
 init().catch(fatal);
 
