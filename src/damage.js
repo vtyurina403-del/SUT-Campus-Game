@@ -3,7 +3,22 @@
 // position on the surface". Whole trees keep their original trunk anchor.
 const stride=240,cells=256*704,peaks=new Float32Array(cells),fallen=new Float32Array(cells*4);
 const wreckMap=new T.DataTexture(fallen,256,704,T.RGBAFormat,T.FloatType);
-wreckMap.needsUpdate=true;
+// Both damage textures are RGBA32F, 256 texels wide. A shot normally
+// changes just a few rows. Reset and growth require a full first upload.
+function uploadAll(map){
+ map.clearUpdateRanges();map.userData.whole=true;map.needsUpdate=true;
+ map.onUpdate=()=>{map.userData.whole=false}
+}
+function dirtyCells(map,id,count=1){
+ if(map.userData.whole)return;
+ if(map.updateRanges.length>=192){uploadAll(map);return}
+ while(count>0){
+  const n=min(count,256-(id&255));
+  map.addUpdateRange(4*id,4*n);id+=n;count-=n
+ }
+ map.needsUpdate=true
+}
+uploadAll(wreckMap);
 function cellAt(x,y){
  const u=Math.floor(x/5),v=Math.floor(-y/5);
  if(u>=0&&u<240&&v>=0&&v<250)return 1+u+v*stride;
@@ -41,19 +56,78 @@ function spanPoint(b,t){
  const q=mix(b===4?751.8:753.45,798.1,t),x=mix(u,v,b===4?t:(q-747)/60.8);
  return new V(x,-q+.0375*(x-80),b===4?4.9:.55)
 }
+// The north approaches begin 45 cm before the water crossing. The arch
+// also has a paved landing on the south bank. Both carry deck material
+// but the landing rests directly on soil and must not open onto water.
+function deckSurfaceAt(x,y,margin=0){
+ const b=bridgeAt(x,y,margin);
+ if(b)return b;
+ const q=-y+.0375*(x-80);
+ if(q>=753-margin&&q<753.45)return bridgeAt(x,y+q-753.46,margin);
+ if(q>=798.1-margin&&q<=804.21+margin&&abs(x-674.5)<=5.51+margin)return 4;
+ return 0
+}
 // The widest authored bridge bounding box is 77 x 56. A separate 96 x 64
 // patch per deck can therefore use wrapped world coordinates without aliases.
 // The quarter-metre cells also select the rail, truss and pier pixels above
 // and below the same point, even on long triangles crossing the opening.
-const deckPixels=new Uint8Array(384*256*5);
-const deckMap=new T.DataTexture(deckPixels,384,256*5,T.RedFormat);
-deckMap.needsUpdate=true;
-const deckIndex=(b,u,v)=>u%384+384*((v&255)+(b-1)*256);
+// R alone controls structural cuts. GBA address a shallow impact in the
+// same texel, so overlapping shots never punch through or add draw calls.
+const deckPixels=new Uint8Array(384*256*5*4);
+const deckMap=new T.DataTexture(deckPixels,384,256*5);
+uploadAll(deckMap);
+const deckIndex=(b,u,v)=>4*(u%384+384*((v&255)+(b-1)*256));
 const downBridge=(b,x,y)=>!!b&&deckPixels[deckIndex(b,Math.floor(x*4),Math.floor(-y*4))]===255;
 const deckEdges=new Map(),deckCuts=new Map(),deckGaps=new Map();
 const deckRoots=bridges.map(()=>new Set()),deckSupport=new Map();
 const coreStone=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,flatShading:true});
-let damagedSpans=0;
+let damagedSpans=0,bridgeNoticeAt=0;
+// Only the piano itself cuts the deck. Its two answering beats and the
+// conventional heavy bomb use the cosmetic mask, even on repeated hits.
+const deckMarkSize={ifv:1,rpg:2,tank:3,salvo:3,encore:3,nuke:5};
+const deckCutRadius={c4:5.6,missile:4.6,piano:7,atom:18};
+function markBridge(pos,type){
+ const base=deckMarkSize[type],b=deckSurfaceAt(pos.x,pos.y);
+ if(!base||!b||downBridge(b,pos.x,pos.y)||abs(pos.z-baseHeight(pos.x,pos.y))>.66)return false;
+ // Store centre offsets at 1/32 m resolution. The shader reconstructs
+ // them relative to each cell to keep even small IFV hits sharp on slopes.
+ const x=round(pos.x*32),y=round(-pos.y*32),u0=Math.floor(x/8),v0=Math.floor(y/8);
+ const center=deckIndex(b,u0,v0);
+ // A burst at the same point widens the rim once, without endless growth.
+ const repeat=hypot(x-u0*8-4-deckPixels[center+1]+128,y-v0*8-4-deckPixels[center+2]+128)<6;
+ const size=min(6,base+(repeat?1:0)),reach=18*size+6;
+ const left=Math.floor((x-reach)/8),right=Math.floor((x+reach)/8);
+ let fresh=false;
+ for(let v=Math.floor((y-reach)/8);v<=Math.floor((y+reach)/8);v++){
+  let dirty=false;
+  for(let u=left;u<=right;u++){
+   const dx=x-u*8-4,dy=y-v*8-4,d=dx*dx+dy*dy;
+   if(d>reach*reach)continue;
+   const i=deckIndex(b,u,v),old=deckPixels[i+3]&7;
+   if(deckPixels[i])continue;
+   // Retain the stronger part of either hit where two rims intersect.
+   if(old){
+    const r=(deckPixels[i+1]-128)**2+(deckPixels[i+2]-128)**2;
+    const diff=r*size*size-d*old*old;
+    if(diff<0||diff===0&&size<=old)continue
+   }
+   const px=(u+.5)/4,py=-(v+.5)/4;
+   if(deckSurfaceAt(px,py,.2)!==b)continue;
+   const z=clamp(round(baseHeight(px,py)*4)+4,0,31);
+   deckPixels[i+1]=128+dx;deckPixels[i+2]=128+dy;deckPixels[i+3]=(z<<3)|size;
+   dirty=fresh=true
+  }
+  if(!dirty||deckMap.userData.whole)continue;
+  if(deckMap.updateRanges.length>=192){uploadAll(deckMap);continue}
+  // A wrapped patch may cross the right edge of the texture.
+  const n=min(384-left%384,right-left+1);
+  deckMap.addUpdateRange(deckIndex(b,left,v),4*n);
+  if(left+n<=right)deckMap.addUpdateRange(deckIndex(b,left+n,v),4*(right-left+1-n));
+  deckMap.needsUpdate=true
+ }
+ if(fresh)debris.chipBridge(pos,size);
+ return true
+}
 // A surviving stretch can stand on either bank or on its own piers. Derive
 // pier footprints from the authored mesh. Only build a graph for a deck
 // that has actually been cut. Detached slivers become rubble on that cut.
@@ -99,7 +173,7 @@ function forgetEdge(m){
 function clearBridges(){
  for(const m of deckEdges.values())forgetEdge(m);
  deckEdges.clear();deckCuts.clear();deckGaps.clear();damagedSpans=0;
- deckPixels.fill(0);deckMap.needsUpdate=true
+ deckPixels.fill(0);uploadAll(deckMap);bridgeNoticeAt=0
 }
 // Bake only after a change. Both map views reuse the same transparent cutout.
 function drawDeckDamage(ctx,x,y,scale){
@@ -152,7 +226,7 @@ function rebuildEdge(b,cuts){
  m.castShadow=m.receiveShadow=true;deckEdges.set(b,m);scene.add(m)
 }
 function breakBridges(pos,radius,type){
- const r=type==='c4'?5.6:type==='missile'?4.6:type==='nuke'?9.7:0;
+ const r=deckCutRadius[type];
  if(!r)return 0;
  const b=bridgeAt(pos.x,pos.y,r+.5);
  if(!b)return 0;
@@ -173,8 +247,16 @@ function breakBridges(pos,radius,type){
  if(!fresh.length)return 0;
  if(!deckSupport.has(b))deckSupport.set(b,deckGraph(b));
  deckSupport.get(b)(fresh);
- for(const p of fresh)cuts.push(p);
- deckCuts.set(b,cuts);damagedSpans=deckCuts.size;deckMap.needsUpdate=true;
+ // Include disconnected sections even when they extend past the blast.
+ let u0=Infinity,v0=Infinity,u1=-Infinity,v1=-Infinity;
+ for(const p of fresh){
+  const i=deckIndex(b,p[0],p[1]);
+  deckPixels[i+1]=deckPixels[i+2]=deckPixels[i+3]=0;
+  u0=min(u0,p[0]);v0=min(v0,p[1]);u1=max(u1,p[0]+1);v1=max(v1,p[1]+1);
+  cuts.push(p)
+ }
+ rigid.invalidateGround((u0+u1)/8,-(v0+v1)/8,(u1-u0)/8,(v1-v0)/8);
+ deckCuts.set(b,cuts);damagedSpans=deckCuts.size;uploadAll(deckMap);
  rebuildEdge(b,cuts);debris.span(b,fresh);
  return 1
 }
@@ -186,7 +268,7 @@ function solidAt(x,y,clearance=1.65,feet){
  if(obstacle!==undefined&&outskirts.kind(x,y)!==2)return obstacle;
  if(plinthRemoved(x,y))return false;
  const id=cellAt(x,y);
- if(fallen[id*4+2]){
+ if(fallen[id*4+2]||fallen[id*4+3]){
   const kind=outskirts.kind(x,y);
   if(kind===1||kind===4){
    // Compare the whole moving body to the opening at the current terrain
@@ -288,12 +370,14 @@ function applyDamage(shader){
  breakCoord=vec4(position,lot);`);
  shader.fragmentShader='varying vec4 breakCoord; uniform highp sampler2D breaks,deckMap; uniform float simClock;\n'+cores.shader+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
  #include <clipping_planes_fragment>
+ vec4 deckHit=vec4(0.);
  if(breakCoord.w>.5){
    bool panel=breakCoord.w>61000.5;
    if(breakCoord.w>60000.5&&breakCoord.w<60005.5){
     int bridge=int(breakCoord.w+.5)-60001;
     ivec2 uv=ivec2(floor(breakCoord.xy*vec2(4.,-4.)))%ivec2(384,256);
-    if(texelFetch(deckMap,uv+ivec2(0,bridge*256),0).r>.5)discard;
+    deckHit=texelFetch(deckMap,uv+ivec2(0,bridge*256),0);
+    if(deckHit.r>.5)discard;
    }
    ivec2 xy=ivec2(floor(breakCoord.xy*vec2(.2,-.2)));
    bool localMap=xy.x>=0&&xy.x<240&&xy.y>=0&&xy.y<250;
@@ -307,8 +391,38 @@ function applyDamage(shader){
       // Lots in this building can have small, individual crumble delays.
       state.r=building.r>0.?max(building.r,state.r):0.;
      }
-     if(lost(breakCoord.xyz,state,simClock)||hollow(breakCoord.xyz,state,-1.))discard;
+     if(lost(breakCoord.xyz,state,simClock,breakCoord.w)||hollow(breakCoord.xyz,state,-1.))discard;
     }else if(state.r>0.&&simClock>=state.r)discard;
+   }
+ }`).replace('#include <color_fragment>',`
+ #include <color_fragment>
+ // The bridge mesh itself carries the scorch, chipped facets and hairline
+ // cracks. Deck height in the upper five bits keeps the piers clean.
+ if(deckHit.a>0.){
+   float code=floor(deckHit.a*255.+.5);
+   if(abs(breakCoord.z-(floor(code/8.)*.25-1.))<.32){
+    vec2 point=breakCoord.xy*vec2(1.,-1.);
+    vec2 centre=(floor(point*4.)+.5)*.25+(floor(deckHit.gb*255.+.5)-128.)/32.;
+    vec2 local=(point-centre)/(.56*mod(code,8.));
+    float radius=length(local);
+    float seed=fract(dot(centre,vec2(.286,.594)));
+    float angle=atan(local.y,local.x+.0001);
+    float section=angle*2.864789+seed*18.;
+    float chip=fract(floor(section)*.618+seed);
+    float edge=radius+.026*sin(5.*angle+seed*17.)+.025*sin(11.*angle)+chip*.06;
+    vec3 grain=fract(floor(point.xyx*17.)*vec3(.1031,.103,.0973));
+    grain+=dot(grain,grain.yzx+33.33);
+    float fleck=fract((grain.x+grain.y)*grain.z);
+    float ash=1.-smoothstep(.59,.84,edge+fleck*.04);
+    float vein=abs(fract(section/3.+.14*sin(23.*radius+seed*11.))-.5);
+    float crack=(1.-smoothstep(.003,.022,vein))*(1.-smoothstep(.7,1.,edge));
+    vec3 rubble=vec3(.026,.021,.019)*(1.+.76*fleck);
+    float light=max(0.,dot(local,vec2(-.65,-.76)));
+    vec3 bevel=vec3(.26,.226,.196)*(.16+light*2.1+chip*.41);
+    vec3 pit=mix(rubble,bevel,smoothstep(.26,.33,edge)*(1.-smoothstep(.51,.54,edge)));
+    pit=mix(pit,vec3(.32,.28,.24)*chip,1.-smoothstep(.014,.052,abs(edge-.59)));
+    pit*=.65+.58*fleck+.19*chip;
+    diffuseColor.rgb=mix(diffuseColor.rgb,pit,max(ash,crack));
    }
  }`)
 }
@@ -376,6 +490,10 @@ const debris=(()=>{
    const rock=batch(stone[shape],rockMat,limit),shade=batch(plane,contactMat,limit);
    rock.receiveShadow=true;rock.castShadow=!coarse;shade.renderOrder=-1;
    page={rock,shade,x:66*u+33,y:66*v+33,slots:[]};
+   // One conservative bound per page, expanded for pieces tossed outside
+   // their original sector. Avoid scanning settled instances every frame.
+   rock.boundingSphere=shade.boundingSphere=new T.Sphere(new V(page.x,page.y,12),68);
+   rock.frustumCulled=shade.frustumCulled=true;
    pages.push(page);zones.set(key,page);
   }
   return page
@@ -386,6 +504,15 @@ const debris=(()=>{
    page.rock.visible=air||d<540*540;
    page.rock.castShadow=!air&&!coarse&&d<140*140;
    page.shade.visible=air||d<250*250
+  }
+ }
+ function chipBridge(pos,size){
+  // Small chips use the existing rubble pool, including its support check
+  // for pieces that later lose the bridge beneath them.
+  for(let i=0;i<size+2;i++){
+   const a=random()*PI*2,v=(.32+size*1.22)*(.72+random()*.55),w=(.066+.043*size)*(.7+random()*.7);
+   spawn(pos.x,pos.y,pos.z+.06,w,w*.8,w*.52,rand()*.4,a,i%2?0x8b827a:0x534d49,
+    0,cos(a)*v,sin(a)*v,1+random()*1.8,.7)
   }
  }
  function span(b,fresh){
@@ -430,15 +557,19 @@ const debris=(()=>{
   stain.setMatrixAt(index,q.matrix);stain.instanceMatrix.needsUpdate=true;
   rubble.count=index+1;rubble.instanceColor.needsUpdate=true
  }
- function fracture(site){
+ function fracture(site,section){
   const set=panels.get(site.index);if(!set)return;
   // Split surviving triangles along their longest edge. Work on the original
   // mesh in world space, preserving the pitch, skew and colour of each piece.
   // Keep a bounded area-weighted selection on large buildings.
-  const budget=coarse?240:560,faces=[];
+  const budget=section?(coarse?65:135):(coarse?240:560),faces=[];
   let total=0;
   const ab=new V(),ac=new V(),n=new V(),v=new V(),basis=new T.Matrix4(),angles=new T.Euler();
   function chip(a,b,c,col,glass,depth){
+   // Reject triangles outside a detached wing before recursive subdivision.
+   if(section&&(max(a.z,b.z,c.z)<section.z0||
+    max(a.x,b.x,c.x)<section.x0||min(a.x,b.x,c.x)>section.x1||
+    max(a.y,b.y,c.y)<section.y0||min(a.y,b.y,c.y)>section.y1))return;
    const e=a.distanceToSquared(b),f=b.distanceToSquared(c),g=c.distanceToSquared(a);
    if(f>e&&f>g)[a,b,c]=[b,c,a];else if(g>e)[a,b,c]=[c,a,b];
    const w=Math.sqrt(max(e,f,g));
@@ -453,7 +584,8 @@ const debris=(()=>{
    const d=n.length();
    if(d<.18||random()>w*d*1.45)return;
    const x=(a.x+b.x+c.x)/3,y=(a.y+b.y+c.y)/3,z=(a.z+b.z+c.z)/3;
-   if(z<baseHeight(x,y)+.44||cores.removed(x,y,z))return;
+   const floor=section?.floor(x,y);
+   if(section&&(floor===undefined||z<floor)||z<baseHeight(x,y)+.44||cores.removed(x,y,z))return;
    // A corner on the far side of an existing hole should not grow back.
    if([a,b,c].some(p=>cores.removed(.78*p.x+.22*x,.78*p.y+.22*y,.78*p.z+.22*z)))return;
    const k=total++<budget?faces.length:Math.floor(random()*total);
@@ -464,7 +596,7 @@ const debris=(()=>{
    const start=fallen[4*cellAt(x,y)]||now;
    faces[k]={x:(a.x+b.x+2*c.x)*.25-n.x*h*.48,y:(a.y+b.y+2*c.y)*.25-n.y*h*.48,
     z:(a.z+b.z+2*c.z)*.25-n.z*h*.48,w,d,h,skew,rx:angles.x,ry:angles.y,rz:angles.z,
-    col,glass,delay:max(0,start-now+.019*z+.037),nx:n.x,ny:n.y}
+    col,glass,delay:section ? .055+.019*(z-floor) : max(0,start-now+.019*z+.037),nx:n.x,ny:n.y}
   }
   for(const [geo,offsets] of set){
    const p=geo.attributes.position.array,col=geo.attributes.color.array;
@@ -473,7 +605,7 @@ const debris=(()=>{
     chip(new V().fromArray(p,i),new V().fromArray(p,i+3),new V().fromArray(p,i+6),paint,col[i+2]>1.65*col[i],0)
    }
   }
-  site.fragments=faces.length;
+  site.fragments=(site.fragments||0)+faces.length;
   for(const face of faces){
    const {x,y,z,w,d,h,rx,rz,col,glass,delay,nx,ny}=face;
    const kick=(.42+random()*1.82)*(random()<.36?-1:1);
@@ -529,6 +661,10 @@ const debris=(()=>{
  }
  function write(b){
   q.position.set(b.x,b.y,b.z);
+  const bound=b.page.rock.boundingSphere;
+  const extent=b.w+b.d+b.h+abs(b.skew);
+  if(q.position.distanceToSquared(bound.center)>(bound.radius-extent)**2)
+   bound.radius=q.position.distanceTo(bound.center)+extent;
   q.rotation.set(b.rx,b.ry,b.rz,'ZXY');
   q.scale.set(b.w,b.d,b.h);q.updateMatrix();
   if(b.skew){
@@ -626,6 +762,7 @@ const debris=(()=>{
  }
  }
  function resettle(x,y,r){
+  rigid.invalidateGround(x,y,r);
   // Re-open sleeping contacts in the footprint of a new cut, including
   // older rubble left on a previously flat road or the lip of another pit.
   for(const page of pages){
@@ -675,7 +812,7 @@ const debris=(()=>{
   rock.setColorAt(0,new T.Color());
   group.add(rock,new T.InstancedMesh(plane,contactMat,1))
  }
- return {init,release,update,clear,span,view,resettle,remember,fracture,warmup}
+ return {init,release,update,clear,span,chipBridge,view,resettle,remember,fracture,warmup,panels:id=>panels.get(id)}
 })();
 function initDamage(){debris.init();props.init()}
 function updateDamage(dt){
@@ -692,7 +829,10 @@ function collapse(pos,radius,type,normal=Z,surface,host){
  const px=pos.x-569.08,py=pos.y+479.02;
  const gap=hypot(max(0,abs(px*bx+py*by)-3.24),max(0,abs(-px*by+py*bx)-5.94));
  const platform=gap<radius&&pos.z<radius+1.8&&!plazaDrop.value;
- if(platform)plazaDrop.value=2000;
+ if(platform){
+  plazaDrop.value=2000;
+  rigid.invalidateGround(569.08,-479.02,6.1,7.15)
+ }
  if(hypot(pos.x-688.09,pos.y+340.97,pos.z-5.66)<radius*.75)poleDrop.value=2000;
  const removed=cores.strike(pos,type,radius,normal,color,host);
  if(removed||platform||pos.z>baseHeight(pos.x,pos.y)+.9&&buildingTop[cellAt(pos.x,pos.y)]>1){
@@ -700,7 +840,7 @@ function collapse(pos,radius,type,normal=Z,surface,host){
   if(surface&&surface.b>1.25*surface.r)rigid.burst(pos,normal,surface,'glass');
  }
  let points=spans*1500+removed*100+pieces*15,count=spans+removed+pieces;
- const c=Math.floor(pos.x/5),r=Math.floor(-pos.y/5),k=Math.ceil(radius/5)+1,big=type==='nuke';
+ const c=Math.floor(pos.x/5),r=Math.floor(-pos.y/5),k=Math.ceil(radius/5)+1,big=type==='nuke'||type==='atom';
  for(let row=max(-40,r-k);row<=min(291,r+k);row++)for(let col=max(-40,c-k);col<=min(277,c+k);col++){
   const x=col*5+2.5,y=-row*5-2.5,dx=x-pos.x,dy=y-pos.y;
   const id=cellAt(x,y),j=id*4;
@@ -711,17 +851,17 @@ function collapse(pos,radius,type,normal=Z,surface,host){
   const force=(big?7:4)*(1-dist/radius)/(hypot(dx,dy)+.4);
   const delay=.02+dist*(big?.006:.012);
   if(cores.lots.has(id)&&!cores.lots.get(id).fringe)continue;
-  fallen[j]=max(.001,now)+delay;
+  fallen[j]=max(.001,now)+delay;dirtyCells(wreckMap,id);
   if(!h)continue;
   count++;points+=h>10?100:h>4?35:10;
   debris.release(id,x,y,delay,dx*force,dy*force,big)
  }
 
- totalBroken+=count;wreckMap.needsUpdate=true;
+ totalBroken+=count;
  return {points,count,spans}
 }
 function restoreWorld(){
- clearBridges();poleDrop.value=plazaDrop.value=0;fallen.fill(0);wreckMap.needsUpdate=true;
+ clearBridges();poleDrop.value=plazaDrop.value=0;fallen.fill(0);uploadAll(wreckMap);
  totalBroken=writeAt=0;debris.clear();cores.reset();rigid.clear();props.reset()
 }
 // Pick uses the same address and floor delay as the fragment shader.
@@ -749,7 +889,7 @@ function pick(start,direction,far,near=.05){
   if(h.object.userData.pit||h.object.userData.deckEdge||h.object.userData.fracture){best=h;continue}
   const p=h.point;
   if(h.object.userData.core){
-   if(cores.inside(p)&&!isGone(cellAt(p.x,p.y),p.z)&&!cores.removed(p.x,p.y,p.z))best=h;
+   if(cores.inside(p,h)&&!isGone(cellAt(p.x,p.y),p.z)&&!cores.removed(p.x,p.y,p.z))best=h;
    continue
   }
   const lot=h.object.geometry.attributes.lot.array[h.face.a];
@@ -762,7 +902,7 @@ function pick(start,direction,far,near=.05){
   if((!lot&&tag!==2&&h.point.z<8&&scars.removed(h.point.x,h.point.y)))continue;
   const id=lot===65535?cellAt(h.point.x,h.point.y):lot;
   if(lot>=60001&&lot<=60005&&downBridge(lot-60000,p.x,p.y))continue;
-  if(isGone(id,h.point.z)||lot>61000&&cores.removed(p.x,p.y,p.z))continue;
+  if(isGone(id,h.point.z)||lot>61000&&cores.removed(p.x,p.y,p.z,lot))continue;
   best=h
  }
  return best

@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // Each frame is completed with a one-pixel WebGL readback. This includes GPU
 // work and synchronization. It is a regression check, not an FPS prediction.
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
@@ -14,7 +15,7 @@ const out=path.resolve(process.argv[3]||path.join(__dirname,'../checks/perf-flig
  p.on('console',m=>{if(m.type()==='error')report.errors.push(m.text().slice(-500))});
  try{
   const start=Date.now();
-  await p.goto(pathToFileURL(src).href);await p.waitForSelector('#hud',{timeout:50000});
+  await p.goto(pathToFileURL(src).href);await enterGame(p,50000);
   report.loadMs=Date.now()-start;
   report.system=await p.evaluate(()=>{
    renderer.setAnimationLoop(null);renderer.info.autoReset=false;

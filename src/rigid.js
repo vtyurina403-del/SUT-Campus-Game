@@ -5,6 +5,9 @@
 const rigid=(()=>{
  const C=CANNON,limit=coarse?24:48,step=1/75,side=6;
  const world=new C.World({gravity:new C.Vec3(0,0,-19),allowSleep:true});
+ // Long, thin shards and nearby heightfields overlap far more often in
+ // sphere tests than in the actual scene. Reject non-contact pairs early.
+ world.broadphase.useBoundingBoxes=true;
  world.solver.iterations=6;
  Object.assign(world.defaultContactMaterial,{friction:.61,restitution:.17});
  const moving=[],ground=new Map(),stored=new Map(),impacts=[],blocks=[];
@@ -12,7 +15,7 @@ const rigid=(()=>{
  const stone=new T.MeshLambertMaterial({vertexColors:true});
  const pane=new T.MeshPhongMaterial({vertexColors:true,shininess:72,specular:0x92b3bd});
  const random=Math.random,signed=()=>random()*2-1;
- let accumulator=0,settled=0,stamp=0,markCursor=0;
+ let accumulator=0,settled=0,stamp=0;
  function model(outline,glass){
   const n=outline.length,points=[],faces=[],xyz=[],rgb=[];
   for(const [x,y] of outline)points.push([x,y,-.5]);
@@ -56,9 +59,36 @@ const rigid=(()=>{
   pose.updateMatrix();mesh.setMatrixAt(k,pose.matrix);mesh.setColorAt(k,color);
   mesh.visible=true;mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
  }
+ // The box solver approximates curved piano lids, pedals and split cases.
+ // At rest, seat the actual lowest point of the visible geometry against
+ // the updated crater. Never alter the cached geometry shared across drops.
+ const support=new V(),contacts=new WeakMap();
+ function supports(geometry){
+  if(contacts.has(geometry))return contacts.get(geometry);
+  // Front, side and bevel normals duplicate most contact vertices.
+  // Keep one index per position across cloned instruments.
+  const v=geometry.attributes.position,unique=new Map();
+  for(let i=0;i<v.count;i++){
+   const key=Math.round(v.getX(i)*1000)*1e8+Math.round(v.getY(i)*1000)*1e4+Math.round(v.getZ(i)*1000);
+   unique.set(key,i)
+  }
+  const indices=Array.from(unique.values());
+  contacts.set(geometry,indices);return indices
+ }
+ function seat(mesh){
+  mesh.updateMatrix();
+  const vertices=mesh.geometry.attributes.position;
+  let gap=Infinity;
+  for(const i of supports(mesh.geometry)){
+   support.fromBufferAttribute(vertices,i).applyMatrix4(mesh.matrix);
+   gap=Math.min(gap,support.z-height(support.x,support.y))
+  }
+  mesh.position.z+=.005-gap
+ }
  function save(a){
   if(a.mesh){
    a.mesh.position.copy(a.body.position);a.mesh.quaternion.copy(a.body.quaternion);
+   if(a.mesh.userData.pianoPart)seat(a.mesh);
    a.floor=height(a.mesh.position.x,a.mesh.position.y);blocks.push(a);
    world.removeBody(a.body);settled++;return
   }
@@ -83,15 +113,21 @@ const rigid=(()=>{
   for(const b of ground.values())world.removeBody(b);
   ground.clear()
  }
+ // Only a cut in the terrain, deck or plinth can change height(). A mark
+ // on a facade or a scorch on an intact bridge leaves all contacts valid.
+ // Include half a metre for lattice rounding and another for interpolation.
+ function invalidateGround(x,y,rx,ry=rx){
+  impacts.push({x,y,rx:rx+1,ry:ry+1})
+ }
+ function overlaps(x,y,r=0){
+  for(const p of impacts)if(Math.abs(p.x-x)<=p.rx+r&&Math.abs(p.y-y)<=p.ry+r)return true;
+  return false
+ }
  function refresh(){
-  // Blasts are enqueued while a wall breaks. The terrain itself is carved
-  // later in the same game tick, so sample only after all changes are made.
-  // Nearby terrain can change even when a ground-only hit breaks no wall.
-  if(typeof marks!=='undefined')while(markCursor<marks.length)impacts.push(marks[markCursor++]);
+  // Sample only after all changes for this tick have landed.
   if(!impacts.length)return;
   for(const [k,b] of ground){
-   const {x,y}=b.position;
-   if(impacts.some(p=>(p.x-x)**2+(p.y-y)**2<32*32)){
+   if(overlaps(b.tileX,b.tileY,side*.5)){
     world.removeBody(b);ground.delete(k)
    }
   }
@@ -99,9 +135,11 @@ const rigid=(()=>{
    const arr=mesh.instanceMatrix.array,base=mesh.userData.base;
    if(!mesh.boundingSphere)mesh.computeBoundingSphere();
    const {center,radius}=mesh.boundingSphere;
-   if(!impacts.some(p=>(p.x-center.x)**2+(p.y-center.y)**2<(radius+26)**2))continue;
+   if(!overlaps(center.x,center.y,radius))continue;
    for(let i=0;i<mesh.count;i++){
-    const k=i*16+12,x=arr[k],y=arr[k+1],z=height(x,y);
+    const k=i*16+12,x=arr[k],y=arr[k+1];
+    if(!overlaps(x,y))continue;
+    const z=height(x,y);
     if(Math.abs(z-base[i])>.005){
      arr[k+2]+=z-base[i];base[i]=z;
      mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null
@@ -109,8 +147,12 @@ const rigid=(()=>{
    }
   }
   for(const a of blocks){
-   const p=a.mesh.position,h=height(p.x,p.y);
-   p.z+=h-a.floor;a.floor=h
+   const p=a.mesh.position,piano=a.mesh.userData.pianoPart;
+   if(!overlaps(p.x,p.y,piano?a.body.boundingRadius+1:0))continue;
+   const h=height(p.x,p.y);
+   if(piano)seat(a.mesh);
+   else p.z+=h-a.floor;
+   a.floor=h
   }
   impacts.length=0
  }
@@ -138,16 +180,23 @@ const rigid=(()=>{
    }else{
     for(const row of data)for(let i=0;i<=n;i++)row[i]-=low;
     body=new C.Body({mass:0,position:new C.Vec3(x,y,low),shape:new C.Heightfield(data,{elementSize:.5})});
-    body.quaternion.setFromEuler(0,0,Math.PI*.5);body.aabbNeedsUpdate=true
+    body.quaternion.setFromEuler(0,0,Math.PI*.5);
+    // Cannon gives heightfields an infinite AABB. These static, quarter-
+    // turned tiles have a known footprint and are replaced when carved.
+    body.aabb.lowerBound.set(x-side-.001,y-.001,-Infinity);
+    body.aabb.upperBound.set(x+.001,y+side+.001,high+.001);
+    body.aabbNeedsUpdate=false
    }
+   // The rotated heightfield uses a corner origin, the box uses its centre.
+   body.tileX=x-side*.5;body.tileY=y+side*.5;
    ground.set(key,body);world.addBody(body)
   }
   body.lastUsed=stamp
  }
  function prepare(a){
   const b=a.body,{x,y,z}=b.position;
-  if(z>height(x,y)+2)return;
   const r=b.boundingRadius+.23;
+  if(z>height(x,y)+max(2,r))return;
   for(let u=Math.floor((x-r)/side);u<=Math.floor((x+r)/side);u++)
    for(let v=Math.floor((y-r)/side);v<=Math.floor((y+r)/side);v++)terrain(u,v)
  }
@@ -162,26 +211,31 @@ const rigid=(()=>{
  }
  // Hand-cut granite keeps its actual surface and inscription as it falls.
  // A conservative inner box avoids the cost of solving all carved facets.
- function fragment(mesh,pos,normal){
-  const size=mesh.geometry.boundingBox.getSize(new V()).multiplyScalar(.35);
+ function fragment(mesh,pos,normal,spread=1){
+  const piano=mesh.userData.pianoPart;
+  const size=mesh.geometry.boundingBox.getSize(new V()).multiply(mesh.scale).multiplyScalar(piano?.481:.35);
   const shape=new C.Box(new C.Vec3(max(.08,size.x),max(.08,size.y),max(.08,size.z)));
   const body=new C.Body({mass:1+size.length(),shape,angularDamping:.45,sleepTimeLimit:.46,sleepSpeedLimit:.27});
   body.position.copy(mesh.position);
+  // Interlocking pedal rods and lids overlap at the moment of separation.
+  // Ignore sibling boxes during the initial impulse to prevent catapults.
+  if(piano){body.collisionFilterGroup=2;body.collisionFilterMask=1}
+  body.quaternion.copy(mesh.quaternion);
   const kick=mesh.position.clone().sub(pos).normalize().multiplyScalar(2.65).addScaledVector(normal,1.9);
-  body.velocity.set(kick.x,kick.y,max(1.3,kick.z+2.3));
+  body.velocity.set(kick.x*spread,kick.y*spread,max(1.3,kick.z+2.3));
   body.angularVelocity.set(signed()*5,signed()*5,signed()*5);
-  world.addBody(body);moving.push({body,mesh,age:0});impacts.push(pos)
+  world.addBody(body);moving.push({body,mesh,age:0})
  }
  function burst(pos,normal,color,type,scale=1){
-  impacts.push({x:pos.x,y:pos.y});
-  const glass=type==='glass',amount=({glass:6,rpg:6,ifv:3,tank:9,salvo:10,c4:14,nuke:22})[type]||5;
+  const glass=type==='glass',amount=({glass:6,rpg:6,ifv:3,tank:9,salvo:10,c4:14,piano:15,nuke:22})[type]||5;
   const count=Math.min(limit-moving.length,Math.ceil(amount*(coarse?.7:1)));
+  if(count<=0)return;
   // Sample a disk in the struck face, so lateral hits eject from the
   // exposed wall, rather than emitting a horizontal cloud through it.
   const forward=normal.clone().normalize();
   const across=new T.Vector3().crossVectors(forward,Math.abs(forward.z)>.88?new T.Vector3(0,1,0):new T.Vector3(0,0,1)).normalize();
   const along=new T.Vector3().crossVectors(forward,across);
-  const spread={ifv:.68,rpg:1.47,c4:2.5,tank:2.18,salvo:2.34,nuke:4,glass:1.7}[type]||1;
+  const spread={ifv:.68,rpg:1.47,c4:2.5,tank:2.18,salvo:2.34,piano:2.95,nuke:4,glass:1.7}[type]||1;
   const factor=Math.max(.45,Math.min(1.35,scale));
   for(let i=0;i<count;i++){
    const index=glass?2:type==='rail'||type==='brick'?3:i%2,m=models[index];
@@ -210,6 +264,19 @@ const rigid=(()=>{
    m.live??=batch(index,limit,true)
   }
  }
+ // A long brace may be balanced across a ridge with every box corner
+ // above ground. Confirm sustained low motion and a real terrain contact
+ // before letting save() seat its visible surface on the crater.
+ function restsAcrossRim(a){
+  if(!a.mesh?.userData.pianoPart)return false;
+  const b=a.body;
+  if(b.velocity.lengthSquared()>.45*.45||b.angularVelocity.lengthSquared()>.55*.55){
+   a.quiet=0;return false
+  }
+  a.quiet=(a.quiet||0)+step;
+  return a.quiet>=.32&&world.contacts.some(c=>
+   c.bi===b&&c.bj.mass===0||c.bj===b&&c.bi.mass===0)
+ }
  function tick(){
   stamp++;
   for(const a of moving)prepare(a);
@@ -218,6 +285,7 @@ const rigid=(()=>{
   for(let i=moving.length-1;i>=0;i--){
    const a=moving[i],b=a.body,p=b.position;
    a.age+=step;
+   if(b.collisionFilterGroup===2&&a.age>.22)b.collisionFilterMask=-1;
    if(b.sleepState!==C.Body.SLEEPING&&p.z>height(p.x,p.y)+b.boundingRadius+.48)continue;
    const gap=clearance(a);
    // A thin shard can cross its entire thickness in one fixed step.
@@ -226,7 +294,7 @@ const rigid=(()=>{
     p.z-=gap;b.aabbNeedsUpdate=true;
     if(b.velocity.z<0)b.velocity.z*=-.14
    }
-   if(b.sleepState===C.Body.SLEEPING||a.age>6&&gap<.12){
+   if(b.sleepState===C.Body.SLEEPING||a.age>6&&(gap<.12||restsAcrossRim(a))){
     b.sleep();if(gap<0&&gap>=-.04)p.z-=gap;
     save(a);moving.splice(i,1)
    }
@@ -250,7 +318,7 @@ const rigid=(()=>{
   blocks.length=moving.length=impacts.length=0;clearGround();
   for(const mesh of stored.values()){scene.remove(mesh);mesh.dispose()}
   for(const m of models)if(m.live){m.live.visible=false;m.live.count=0}
-  stored.clear();accumulator=settled=stamp=markCursor=0
+  stored.clear();accumulator=settled=stamp=0
  }
  function stats(){return {active:moving.length,settled,limit,ground:ground.size}}
  function warmup(group){
@@ -259,5 +327,14 @@ const rigid=(()=>{
    sample.setColorAt(0,tint);group.add(sample)
   }
  }
- return {warmup,burst,fragment,update,clear,stats}
+ function retire(meshes){
+  for(const m of meshes)scene.remove(m);
+  for(const list of [moving,blocks])for(let i=list.length-1;i>=0;i--){
+   if(!meshes.includes(list[i].mesh))continue;
+   if(list===moving)world.removeBody(list[i].body);
+   else settled--;
+   list.splice(i,1)
+  }
+ }
+ return {warmup,burst,fragment,retire,update,clear,stats,invalidateGround}
 })();

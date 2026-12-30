@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // Measure a live, fully rendered desktop route. No GPU readback in the timed sections.
 const {chromium}=require('playwright'),path=require('node:path'),fs=require('node:fs');
 const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
@@ -16,7 +17,7 @@ const trials=Number(process.argv[4]||1);
    const errors=[],report={errors,version:b.version()};
    p.on('pageerror',e=>errors.push(e.message));
    await p.goto(pathToFileURL(html).href);
-   await p.waitForSelector('#hud',{timeout:50000});
+   await enterGame(p,50000);
    report.device=await p.evaluate(()=>{
     const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
     const acc={drive:0,tick:0,render:0,paint:0,submit:0},before=renderer.render.bind(renderer);
@@ -45,7 +46,12 @@ const trials=Number(process.argv[4]||1);
     for(const col of ['ms','drive','tick','paint','render','submit','calls','triangles']){
      const values=data.rows.map(r=>r[col]).sort((a,b)=>a-b),n=values.length;
      const mean=values.reduce((a,b)=>a+b,0)/n;
-     if(col==='ms')summary.fps=+(1000/mean).toFixed(1);
+     if(col==='ms'){
+      summary.fps=+(1000/mean).toFixed(1);
+      summary.long33=values.filter(t=>t>33.34).length;
+      summary.long50=values.filter(t=>t>50).length;
+      summary.p99=+values[Math.floor(n*.99)].toFixed(2);
+     }
      summary[col]=[values[Math.floor(n*.5)],values[Math.floor(n*.95)],values[n-1]].map(x=>+x.toFixed(2))
     }
     report[name]={summary,...data};console.log(JSON.stringify(summary));
@@ -62,6 +68,11 @@ const trials=Number(process.argv[4]||1);
    await measure('burst',4500);await p.mouse.up();
    await p.keyboard.press('3');
    await p.waitForTimeout(250);await p.keyboard.down('w');await measure('flight',3200);await p.keyboard.up('w');
+   await p.keyboard.press('1'); await p.evaluate(()=>warp(698,-378));
+   await p.waitForTimeout(350);
+   await p.keyboard.down('ArrowRight');await measure('turn',3000);await p.keyboard.up('ArrowRight');
+   await p.keyboard.press('4');await p.waitForTimeout(350);await p.keyboard.down('w');await p.keyboard.down('d');
+   await measure('drive',3000);await p.keyboard.up('d');await p.keyboard.up('w');
    // After timing, compare short per-frame sweeps, including exposed walls,
    // against the original full triangle test. Keep this out of FPS samples.
    if(i===0)report.probes=await p.evaluate(()=>{

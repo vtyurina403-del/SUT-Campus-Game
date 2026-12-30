@@ -76,19 +76,43 @@
 <canvas id="screen" tabindex="0" aria-label="校园模型"></canvas>
 
 <div id="boot">
- <svg class="coverArt"><use href="#prop"/></svg>
+ <img id="arrival" alt="">
+ <svg class="bootMark" viewBox="0 0 80 60" aria-hidden="true"><path d="M2 25 75 4 45 56 30 37Z" fill="#ffcc69"/><path d="M30 37 75 4 35 43 27 55Z" fill="#e29644"/><path d="M2 25 75 4 30 37Z" fill="#fff5d6"/></svg>
  <h1>又见沈工大<span>沈阳工业大学 · 中央校区</span></h1>
  <progress id="progress" max="100" value="4"></progress>
- <div id="loading">正在打开校园模型…</div>
+ <div id="loading" role="status">正在打开校园模型…</div>
+ <button id="retryLoad" hidden>重新加载</button>
 </div>
 <main id="hud" hidden>
+ <small id="playNotice">本游戏纯属娱乐，切勿当真</small>
  <section id="top">
+  <button id="earnNow" title="赚金币 (K)"><span class="coin">赚金币</span><kbd class="desktop">K</kbd></button>
   <div class="scorePanel">
    <button id="avatar" aria-label="切换角色" title="选择角色 (Tab)"><img id="portrait" alt=""></button>
-   <div class="scorebox"><small>本局得分</small><div id="score">000000</div></div>
+   <div class="scorebox">
+    <small>本局得分<b id="coinBalance" class="coin" role="status"></b></small>
+    <div id="score">000000</div>
+   </div>
   </div>
-  <div id="mission"><span>全能挑战</span><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg></div>
+  <div id="mission"><span>全能挑战</span><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg><svg><use href="#star"/></svg>
+   <div id="receipt" hidden role="status"><strong id="pianoName"></strong><b class="coin" id="debit"></b></div>
+  </div>
   <button id="objective" aria-label="主线与成就" title="主线与成就 (J)"><span><b id="chap"></b><strong id="site"></strong><kbd class="desktop">J</kbd></span><small id="order"></small></button>
+ </section>
+ <section id="runPanel" hidden>
+  <button id="runMeter" title="查看校园跑">
+   <span class="runHead"><strong id="runMeters"></strong><time id="runTime" aria-label="已用时间"></time><time id="runLeft"></time></span>
+   <span id="runBar"><i></i></span>
+   <span class="runStats">
+    <span><b id="runPace"></b><small>配速 / 公里</small></span>
+    <span><b id="runCadence"></b><small>步频 / 分</small></span>
+    <span><b id="runBand"></b><small id="runMode"></small></span>
+   </span>
+   <span id="runAverage"></span>
+   <span id="runRisk" hidden>按此配速完赛，成绩无效、无金币</span>
+  </button>
+  <div id="runButtons"><button id="runAim">指路</button><button id="runSwap">换车</button><button id="runSprint" hidden>冲刺</button></div>
+  <button id="rhythm" hidden></button>
  </section>
  <div id="beacon" hidden><i></i><b></b></div>
  <div id="prize" hidden></div>
@@ -107,8 +131,13 @@
  <div id="award" hidden><div id="streak"></div><b id="gain"></b></div>
  <div id="install" hidden><div><strong id="phase"></strong><b id="percent"></b></div><div class="meter"><i id="fill"></i></div><small>持续按住安装，松开取消</small></div>
  <div id="reticle"><i></i><i></i><i></i><i></i><b></b></div>
- <button type="button" id="payload" hidden title="切换载荷 Q"><kbd>Q</kbd><span>对地导弹</span><small>切换</small><i></i></button>
+ <button type="button" id="payload" hidden title="切换载荷 Q"><kbd>Q</kbd><span>对地导弹</span><small>切换</small><b class="coin price"></b><i></i></button>
  <div id="landing" hidden><span>投弹点</span></div>
+ <div id="beatGuide" hidden><b id="beatWords"></b><div><i id="beatNeedle"></i></div></div>
+ <button id="pianoDrop" type="button" title="天降钢琴 · 对准落点按 7" aria-label="天降钢琴">
+  <kbd>7</kbd><svg id="runPiano" viewBox="0 0 64 44" aria-hidden="true"><path fill="#ffca59" d="M10 10Q5 0 35 6C38 6 47 2 50 7L57 21H6Z"/><path fill="#101e31" d="M8 9Q5 2 29 8C40 11 48 3 49 11L54 22H7Z"/><path fill="#ffa831" d="M5 20h53v19H5z"/><path fill="#fff6dc" d="M7 22h49v15H7z"/><path fill="none" stroke="#0c1d31" stroke-width="5" d="M14 22v9m7-9v9m14-9v9m7-9v9m7-9v9"/><path stroke="#20324a" d="M14 30v7m7-7v7m7-15v15m7-7v7m7-7v7m7-7v7"/></svg>
+  <div><span>天降钢琴</span><b class="coin price"></b></div><i></i>
+ </button>
  <div id="pins"></div>
  <div id="phonePanel" hidden>
   <div class="speaker"></div><small id="line">待拨号</small><svg class="callIcon"><use href="#pack"/></svg>
@@ -147,12 +176,28 @@
   <button id="fire"><b>发射</b></button>
  </div>
 </main>
+<section id="pitch" aria-label="操场点球" hidden tabindex="-1">
+ <div class="matchScore">
+  <span>操场点球</span><div id="shotDots" aria-label="五球挑战"></div>
+  <b class="coin" id="goalPay">0</b>
+ </div>
+ <button id="pitchPause" aria-label="暂停点球"><svg viewBox="0 0 20 20"><path stroke="currentColor" stroke-linecap="round" stroke-width="4" d="M6 4v12m8-12v12"/></svg></button>
+ <div id="aimSpot"></div>
+ <div id="shotOutcome" role="status" hidden></div>
+ <div id="shotBar"><div><b>力度</b><span><i id="shotPower"></i></span></div><small id="shotHelp"></small></div>
+ <div id="pitchDialog" hidden>
+  <div><b id="matchLabel"></b><strong id="matchTitle"></strong><span id="matchSummary"></span>
+  <button id="playMore">继续点球</button><button id="pitchExit">返回赚金币</button></div>
+ </div>
+</section>
 <div id="menu" hidden>
 <div class="journal">
   <aside>
-   <div class="brand"><small>SHENYANG UNIVERSITY OF TECHNOLOGY</small>
+   <div class="brand">
+   <svg class="airmail" viewBox="0 0 196 29" fill="none" aria-hidden="true"><path d="M1 18Q20 8 40 16T69 14C76 3 55 1 60 13C66 26 88 20 100 15S122 9 135 13" stroke="#97d7c8" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="4 5"/><path d="M137 10L169 1L156 26L149 15Z" fill="#ffdf90"/><path d="M149 15L169 1L152 18L148 24Z" fill="#d29136"/><path d="M149 15L169 1L137 10Z" fill="#fff4ce"/></svg>
+   <small>SHENYANG UNIVERSITY OF TECHNOLOGY</small>
    <h2>又见沈工大</h2><span>沈阳工业大学 · 中央校区</span></div>
-   <nav id="tabs" aria-label="暂停菜单"><button id="crewTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2Z"/></svg><span>角色与操作</span></button><button id="storyTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4l6-2 6 3 6-2v17l-6 2-6-3-6 2ZM9 2v17M15 5v17"/></svg><span>主线任务</span></button><button id="honorTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6M17 5h4q0 6-5 6M12 14v5m-5 2h10"/></svg><span>成就</span></button><button id="wallTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v14h-9l-6 4v-4H3ZM7 8h10M7 12h6"/></svg><span>时光留言墙</span></button><button id="authorTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v14H2ZM2 5l10 8L22 5"/></svg><span>作者来信</span></button></nav>
+   <nav id="tabs" aria-label="暂停菜单"><button id="crewTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2Z"/></svg><span>角色与操作</span></button><button id="earnTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m12 6 5 6-5 6-5-6Z"/></svg><span>赚金币</span></button><button id="storyTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4l6-2 6 3 6-2v17l-6 2-6-3-6 2ZM9 2v17M15 5v17"/></svg><span>主线任务</span></button><button id="honorTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6M17 5h4q0 6-5 6M12 14v5m-5 2h10"/></svg><span>成就</span></button><button id="wallTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v14h-9l-6 4v-4H3ZM7 8h10M7 12h6"/></svg><span>时光留言墙</span></button><button id="authorTab"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5h20v14H2ZM2 5l10 8L22 5"/></svg><span>作者来信</span></button></nav>
    <div class="art" role="group" aria-label="工大暮色相册">
     <button id="memoryPhoto" type="button" title="下一张" aria-label="下一张校园明信片">
      <span class="print"><!-- campus frames --></span>
@@ -199,10 +244,10 @@
   </section>
   <section id="book" hidden></section>
   <div id="pilotPane">
-  <section id="crew">
-   <button data-pilot="mech"><img alt=""><b>白隼</b><small>巡航机甲</small></button>
-   <button data-pilot="ace"><img alt=""><b>赤翼</b><small>复古飞行员</small></button>
-   <button data-pilot="cat"><img alt=""><b>爆米猫</b><small>经典橘猫</small></button>
+  <section id="crew" aria-label="选择角色">
+   <button data-pilot="mech" data-no="01"><img alt=""><b>白隼</b><small>巡航机甲</small></button>
+   <button data-pilot="ace" data-no="02"><img alt=""><b>赤翼</b><small>复古飞行员</small></button>
+   <button data-pilot="cat" data-no="03"><img alt=""><b>爆米猫</b><small>经典橘猫</small></button>
   </section>
   <div id="preferences">
    <button id="graphics" type="button" aria-pressed="false">画质　自动</button>
@@ -211,20 +256,39 @@
    <output id="lookSpeed" for="sensitivity">100%</output>
   </div>
   <div class="extras desktop">
-   <p><b>步行</b> WASD 移动　Shift 跑　空格跳　右键瞄准　左键发射</p>
-   <p><b>装置</b> 2 选 C4　长按安装　E 拿手机　再按 E 拨号</p>
-   <p><b>驾驶</b> 3 轰炸机　4 坦克　5 步战车　W/S 变速　A/D 转向</p>
-   <p><b>火力</b> 6 喀秋莎　100 发　轻点单发　按住连发　松开即停</p>
-   <p><b>空中</b> Q 切换对地导弹和核弹　空格升　<span id="downKey">C</span> 降　F 落地</p>
-   <p><b>交互</b> F 上下车、抚摸或回收　Tab 读信、留言</p>
-   <p><b>主线</b> J 查看任务和成就　G 朝向目标　V 脱困　X 切视角</p>
-   <p><b>其他</b> 1 切回 RPG　T 昼夜　B 声音　H 隐藏　R 复原</p>
+   <p><b>步行</b><span><kbd>WASD</kbd>移动　<kbd>Shift</kbd>跑　<kbd>空格</kbd>跳跃</span></p>
+   <p><b>驾驶</b><span><kbd>4</kbd>坦克　<kbd>5</kbd>步战车　<kbd>6</kbd>喀秋莎</span></p>
+   <p><b>发射</b><span><kbd>1</kbd>RPG　右键瞄准，左键轻点或按住连发</span></p>
+   <p><b>转向</b><span><kbd>W/S</kbd>变速　<kbd>A/D</kbd>转向　<kbd>V</kbd>脱困</span></p>
+   <p><b>装置</b><span><kbd>2</kbd>C4　长按安装，按两次 <kbd>E</kbd>拨号</span></p>
+   <p><b>飞行</b><span><kbd>3</kbd>起飞　空格升　<kbd id="downKey">C</kbd>降　<kbd>F</kbd>落地</span></p>
+   <p><b>交互</b><span><kbd>F</kbd>上下车、抚摸或回收　<kbd>X</kbd>切换视角</span></p>
+   <p class="airHelp"><b>投放</b><span><kbd>7</kbd>天降钢琴　飞行时 <kbd>Q</kbd> 切换载荷</span></p>
+   <p><b>探索</b><span><kbd>J</kbd>任务与成就　<kbd>G</kbd>朝向目标　<kbd>Tab</kbd>菜单</span></p>
+   <p><b>其他</b><span><kbd>T</kbd>昼夜　<kbd>B</kbd>声音　<kbd>H</kbd>隐藏　<kbd>R</kbd>复原</span></p>
   </div>
-  <div class="extras mobile">左下滑动移动，推到底奔跑。右手滑动转视角，按住发射也能拖动瞄准。点头像换人，点相机切换第一、第三人称。驾驶时用四向键，斜按可边走边转。喀秋莎轻点单发、按住连发。长按安装 C4，点手机拨号。飞机点载荷切弹。</div>
+  <div class="extras mobile">
+   <p><b>步行</b><span>左手推摇杆，推到底奔跑。右手滑动转视角。</span></p>
+   <p><b>驾驶</b><span>四向键斜按可边走边转。点相机切换视角。</span></p>
+   <p><b>发射</b><span>轻点单发，按住连发并滑动瞄准。</span></p>
+   <p class="airHelp"><b>投放</b><span>步行点天降钢琴，飞行时点顶部载荷切换。</span></p>
+   <p><b>装置</b><span>长按安装 C4，点手机拨号。</span></p>
+   <p><b>角色</b><span>点左上角头像即可换人。</span></p>
+  </div>
   </div>
   <details id="logbook" hidden><summary id="logTitle"></summary><div id="logNames"></div></details>
   </article>
-  <footer><div id="moreOptions"><button id="bigMap">地图传送　M</button><button id="music">背景音乐　开</button></div><button id="day">切换昼夜</button><button id="reset">复原校园</button><button id="resume">继续游戏</button></footer>
+  <footer>
+   <div id="moreOptions">
+    <button id="bigMap" aria-label="地图传送"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6 2V5"/></svg>地图传送<kbd>M</kbd></button>
+    <button id="music">背景音乐　开</button>
+   </div>
+   <button id="day">切换昼夜</button>
+   <button id="options" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>设置</button>
+   <button id="reset">复原校园</button>
+   <button id="quit" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6m0-8h11m-5-5 5 5-5 5"/></svg>退出游戏</button>
+   <button id="resume"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4q0-2 2-1l13 8q1.5 1 0 2L8 21q-2 1-2-1Z" fill="currentColor" stroke="none"/></svg>继续游戏</button>
+  </footer>
   </div>
  </div>
 </div>

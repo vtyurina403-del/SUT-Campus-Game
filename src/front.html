@@ -1,0 +1,64 @@
+<section id="welcome" hidden aria-labelledby="gameTitle">
+ <img id="scenery" alt="">
+ <button id="homeQuit" class="glassKey" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 2v9M6.5 5.1a9 9 0 1 0 11 0"/></svg>退出游戏</button>
+ <div id="titleArea">
+  <svg id="trail" viewBox="0 0 380 65" fill="none" aria-hidden="true">
+   <path stroke="#fff2c9" stroke-dasharray="5 7" stroke-width="2.2" stroke-linecap="round" d="M10 49C58 30 86 24 143 42S233 39 222 21C206 -3 170 44 227 48S281 18 327 21"/>
+   <path fill="#ffcf62" d="M321 17 376 1 352 46 341 27Z"/><path d="m341 27 35-26-30 32-7 10Z" fill="#ee9140"/><path d="m321 17 55-16-35 26Z" fill="#fff7da"/>
+  </svg>
+  <h2 id="gameTitle"><em>又见</em>沈工大</h2>
+  <p id="school">沈阳工业大学 · 中央校区</p>
+  <button id="enterGame"><svg viewBox="0 0 24 24"><path d="M5 4q0-3 3-1.3l13 8q2 1.3 0 2.6l-13 8Q5 23 5 20Z" fill="currentColor" stroke="none"/></svg><span>走进校园</span></button>
+  <div class="titleTools">
+   <button id="howTo" class="glassKey" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M2 4Q7 2 12 5Q17 2 22 4v16q-5-2-10 1-5-3-10-1ZM12 5v16"/></svg>玩法指南</button>
+   <button id="homeSettings" class="glassKey" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>游戏设置</button>
+  </div>
+ </div>
+ <div id="albumStrip"><button id="prevView" aria-label="上一张校园风景"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <button id="nextView" aria-label="下一张校园风景"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  <div aria-live="polite"><small id="frameNo"></small><div id="campusPlace"></div></div>
+ </div>
+ <span id="edition">金鳞　/　v1.1.10 · Beta 13</span>
+</section>
+<dialog id="sheet" aria-labelledby="sheetHeading">
+ <div class="sheetBar"><h2 id="sheetHeading"></h2>
+  <button id="dismiss" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ </div>
+ <div id="soundVision" hidden>
+  <div class="preference" id="fullscreenPref" hidden><label for="fullView">全屏显示</label><input type="checkbox" id="fullView"></div>
+  <div class="preference"><label for="qualityChoice">画面质量</label><select id="qualityChoice"><option value="auto">自动调节</option><option value="smooth">优先流畅</option></select></div>
+  <div class="preference"><label for="aimSpeed">视角灵敏度</label><input type="range" id="aimSpeed" min="50" max="160" step="5"><output for="aimSpeed"></output></div>
+  <div class="preference"><label for="calmView">减弱镜头震动</label><input type="checkbox" id="calmView"></div>
+  <div class="preference"><label for="sfxLevel">音效音量</label><input id="sfxLevel" type="range" min="0" max="100" step="5"><output for="sfxLevel"></output></div>
+  <div class="preference"><label for="songLevel">音乐音量</label><input id="songLevel" type="range" min="0" max="100" step="5"><output for="songLevel"></output></div>
+  <div class="preference"><label for="silence">全部静音</label><input type="checkbox" id="silence"></div>
+  <div class="sheetActions"><button id="developerExit" hidden>退出开发者模式</button><button id="defaults">恢复默认设置</button><button class="go" id="donePrefs">完成</button></div>
+ </div>
+ <div id="quickGuide" hidden>
+  <dl id="guideSteps"></dl>
+  <div class="sheetActions"><button class="go" id="doneGuide">知道了</button></div>
+ </div>
+ <div id="decision" hidden>
+  <div id="unlockCard" hidden>
+   <svg class="pianoSymbol" viewBox="0 0 64 44" aria-hidden="true"><use href="#runPiano"/></svg>
+   <svg class="atomSymbol" id="atomBadge" viewBox="0 0 88 76" aria-hidden="true" fill="none" stroke="#75f4db" stroke-width="2.6">
+    <circle cx="44" cy="38" r="31" fill="#133751" stroke="#40627a"/>
+    <ellipse cx="44" cy="38" rx="39" ry="13"/>
+    <ellipse cx="44" cy="38" rx="39" ry="13" transform="rotate(60 44 38)"/>
+    <ellipse cx="44" cy="38" rx="39" ry="13" transform="rotate(-60 44 38)"/>
+    <g stroke="#ffec9a" fill="#ffb628"><circle cx="44" cy="38" r="7"/><circle cx="7" cy="34" r="3"/><circle cx="60" cy="72" r="3"/></g>
+   </svg>
+   <div class="atomSymbol"><strong>大范围冲击</strong><small>轰炸机专属载荷</small></div>
+   <div class="pianoSymbol"><strong>天降钢琴</strong><small>随机琴型 · 三连击</small></div>
+   <div><b id="unlockPrice" class="coin"></b><small id="unlockBalance"></small></div>
+  </div>
+  <div class="runSummary" id="runSummary" hidden>
+   <div>本局得分<strong id="runScore"></strong></div>
+   <div>全能挑战<strong id="runStars"></strong></div>
+   <div>本局拆除<strong id="runPieces"></strong></div>
+   <div>金币余额<strong id="runCoins"></strong></div>
+  </div>
+  <p id="explain"></p>
+  <div class="sheetActions"><button id="cancelAction">取消</button><button id="toTitle">返回主界面</button><button id="confirmAction" class="go"></button></div>
+ </div>
+</dialog>

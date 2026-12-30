@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const out=path.join(__dirname,'../checks/salvo');fs.mkdirSync(out,{recursive:true});
 const report={errors:[]};
@@ -10,7 +11,7 @@ const report={errors:[]};
  p.on('console',m=>{if(m.type()==='error'){report.errors.push(m.text().slice(-800));console.log(m.text().slice(-650))}});
  const file=process.env.TEST_HTML||path.join(__dirname,'../爆米猫·校园大爆破.html');
  await p.goto(require('url').pathToFileURL(file).href);
- await p.waitForSelector('#hud',{timeout:35000});
+ await enterGame(p,35000);
  const snap=async name=>p.screenshot({path:path.join(out,name+'.jpg'),quality:89,timeout:45000});
 
  await p.evaluate(()=>{

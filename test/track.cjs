@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // Offline Playwright test of both sports grounds. TRACK_FILE overrides the
 // distribution for a private build, TRACK_OUT selects a comparison directory.
 const {chromium}=require('playwright');
@@ -16,7 +17,7 @@ const report={errors:[],fields:{}};
   page.on('pageerror',e=>report.errors.push(e.message.slice(0,600)));
   page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text().slice(0,800))});
   await page.goto(file,{waitUntil:'load'});
-  await page.waitForSelector('#hud',{timeout:60000});
+  await enterGame(page,60000);
   await page.evaluate(()=>{
    renderer.setAnimationLoop(null);
    function field(north){

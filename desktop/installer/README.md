@@ -28,4 +28,4 @@ python -B -X utf8 desktop/installer/build.py
 
 脚本使用 Windows Installer API、makecab 和 expand 离线打包，检查 MSI 数据库和快捷方式，读取内嵌 CAB，逐字节比对全部 10 个文件。随后用系统自带的 Windows PowerShell 读取启动器图标，通过 .NET Framework 的 C# 编译器把安装向导、封面和同一个 MSI 打包为独立 EXE。测试执行安装程序的 `--verify` 参数，校验内嵌 MSI 的 SHA-256 和封面解码，退出码为 0 表示通过。整个构建过程不会执行安装或卸载。
 
-构建成功后，游戏根目录下会生成 `又见沈工大.msi` 和 `又见沈工大-安装.exe`。内测版 1.0.1-beta.2 对应 Windows Installer 数字版本 1.0.1。下次发布安装包请递增脚本内的 VERSION，保持 FAMILY 不变。
+构建成功后，游戏根目录下会生成 `又见沈工大.msi` 和 `又见沈工大-安装.exe`。内测版 1.1.10-beta.13 对应 Windows Installer 数字版本 1.1.10。下次发布安装包请递增脚本内的 VERSION，保持 FAMILY 不变。

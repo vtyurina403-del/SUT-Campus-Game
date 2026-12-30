@@ -1,6 +1,7 @@
 'use strict';
 // One pointer can drive and a second can aim, including on a held fire button.
 const thumbs=(()=>{
+ const walking=()=>onFoot()&&!campusRun.ride;
  let stick=null,route='',padBounds;
  const arrows=new Map(),buttons=new Map(),holds=new Map();
  const dir={forward:[0,1],back:[0,-1],left:[-1,0],right:[1,0]};
@@ -18,7 +19,7 @@ const thumbs=(()=>{
   ui.joystick.firstElementChild.style.transform='translate3d('+joyX*extent+'px,'+(-joyY*extent)+'px,0)'
  }
  function grab(e,floating){
-  if(stick||!onFoot()||paused||busy())return;
+  if(stick||!walking()||paused||busy())return;
   const el=ui.joystick,r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
   let cx=x,cy=y;
   if(floating){
@@ -83,7 +84,7 @@ const thumbs=(()=>{
  function bind(){
   canvas.onpointerdown=e=>{
    if(e.pointerType==='mouse'||paused||busy())return;
-   if(coarse&&onFoot()&&e.clientX<innerWidth*.39&&e.clientY>innerHeight*.34){
+   if(coarse&&walking()&&e.clientX<innerWidth*.39&&e.clientY>innerHeight*.34){
     grab(e,true);return
    }
    e.preventDefault();canvas.setPointerCapture(e.pointerId);startLook(e)
@@ -98,7 +99,7 @@ const thumbs=(()=>{
   };
   for(const el of pad.querySelectorAll('button'))buttons.set(el.dataset.dir,el);
   pad.onpointerdown=e=>{
-   if(paused||busy()||onFoot())return;
+   if(paused||busy()||walking())return;
    e.preventDefault();pad.setPointerCapture(e.pointerId);padBounds=pad.getBoundingClientRect();
    const k=e.target.closest('button')?.dataset.dir;
    arrows.set(e.pointerId,dir[k]||[0,0]);
@@ -108,6 +109,7 @@ const thumbs=(()=>{
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
    if(arrows.delete(e.pointerId))syncPad()
   };
+  hold(ui.runSprint,()=>keys.add('RunSprint'),()=>keys.delete('RunSprint'),true);
   hold(ui.fire,fireStart,fireEnd,true);
   hold(ui.scope,scopeStart,()=>aimHeld=false,true);
   hold(ui.rise,()=>touchLift=1,()=>{if(touchLift===1)touchLift=0});
@@ -115,12 +117,12 @@ const thumbs=(()=>{
   if(coarse)window.addEventListener('resize',reset)
  }
  function update(){
-  const next=onFoot()?'walk':inAir()?'air':mode;
+  const next=walking()?'walk':inAir()?'air':mode;
   if(next===route)return;
   if(route)reset();
   route=next;ui.hud.dataset.travel=route;
-  ui.drivePad.hidden=onFoot()||!coarse;
-  ui.joystick.hidden=!onFoot()
+  ui.drivePad.hidden=walking()||!coarse;
+  ui.joystick.hidden=!walking()
  }
  return {bind,reset,update}
 })();

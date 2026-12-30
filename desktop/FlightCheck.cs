@@ -39,6 +39,11 @@ internal static class FlightCheck
         Log(core.Source);
         if (core.Settings.AreBrowserAcceleratorKeysEnabled) throw new Exception("Browser shortcuts still active.");
         await core.CallDevToolsProtocolMethodAsync("Emulation.setFocusEmulationEnabled", "{\"enabled\":true}");
+        await Verify(core, "document.getElementById('boot')?.hidden && " +
+            "(!document.getElementById('welcome')?.getClientRects().length || " +
+            "document.getElementById('enterGame')?.matches(':enabled'))");
+        await core.ExecuteScriptAsync("if(document.getElementById('welcome')?.getClientRects().length)" +
+            "document.getElementById('enterGame').click()");
         await Verify(core, "location.search==='?desktop=1' && ui.hud && !ui.hud.hidden && !paused");
         await Key(core, "Digit3", "3", 51, true, false);
         await Key(core, "Digit3", "3", 51, false, false);
@@ -67,6 +72,10 @@ internal static class FlightCheck
         await Key(core, "ControlLeft", "Control", 17, false, false);
         await Key(core, "KeyW", "w", 87, false, false);
         await Verify(core, "mode==='plane' && !paused && !keys.size");
-        Log("PASS");
+        await core.ExecuteScriptAsync("ui.pause.click(); ui.quit.click()");
+        await Verify(core, "paused && ui.sheet.open && ui.confirmAction.textContent==='确认退出'");
+        await core.ExecuteScriptAsync("ui.cancelAction.click()");
+        await Verify(core, "paused && !ui.sheet.open && !ui.menu.hidden");
+        await core.ExecuteScriptAsync("ui.quit.click()");
     }
 }

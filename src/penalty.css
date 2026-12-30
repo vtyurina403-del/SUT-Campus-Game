@@ -1,0 +1,73 @@
+/* Put playable activities first, then the three automatic rewards. */
+#book .earnList{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(auto,1fr)) auto;gap:9px}
+#book .earnList>section,#book .earnList>#runMap{grid-column:1/-1}
+#book .earnList>button:not(#runMap),#book .earnList>div{grid-column:auto;grid-template-columns:1fr;justify-items:center;padding:12px 1px;gap:5px;text-align:center}
+#book .earnList>button:not(#runMap) span,#book .earnList>div span{display:none}
+#book .earnList>button:not(#runMap) strong:after{content:' ›';color:#0c8177}
+#book .earnList>button:not(#runMap) strong,#book .earnList>div strong{font-size:14px}
+#book .earnList>button:not(#runMap) b,#book .earnList>div b{font-size:13px}
+#book .kickCard{background:#193d57 radial-gradient(ellipse 50% 170% at 80% 95%,transparent 48%,#9ffbd522 49% 50%,transparent 51%);display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:13px;color:#fff8e4;line-height:1.45}
+.kickCard b{margin-left:9px;color:#78efd1}
+.kickCard small{display:block;color:#d6ecef;margin-top:3px;font-size:13px}
+.kickCard button{border-radius:9px;padding:10px 13px;font-size:14px;color:#152a39;background:#ffcf49;box-shadow:inset 0 -3px #f5a935}
+@media(max-height:790px),(max-width:1060px){
+ #book .earnList{gap:6px}
+ #book .kickCard{padding:8px 10px}
+ .kickCard small{font-size:12px}
+ #book .earnList>button:not(#runMap),#book .earnList>div{padding-block:7px;gap:3px}
+}
+@media(max-height:515px),(max-width:810px){
+ #book .earnList{gap:4px;grid-template-rows:repeat(4,auto)}
+ #book .earnList>:is(.delivery,.kickCard,.postRun){padding:4px 8px;gap:2px;border-radius:10px}
+ #book .earnList>button:not(#runMap),#book .earnList>div{padding-block:4px;gap:1px;border-radius:9px}
+ #book .earnList>button:not(#runMap) strong,#book .earnList>div strong{font-size:11px}
+ #book .earnList>button:not(#runMap) b,#book .earnList>div b{font-size:10px}
+ #book .kickCard strong{font-size:14px}
+ .kickCard b,.kickCard small{font-size:11px;margin-top:0}
+ #book .earnList :is(.postRun,.kickCard) button{padding:8px;font-size:12px}
+}
+@media(min-width:571px) and (max-height:360px){
+ #book .earnList :is(.kickCard,.delivery) small{display:none}
+ #book .earnList .postRun em{display:inline;margin-left:6px;font-size:10px}
+ #book .earnList .postRun b{font-size:12px}
+ #book .earnList>:is(.delivery,.kickCard,.postRun){padding:2px 6px}
+ #book .earnList :is(.postRun,.kickCard,.delivery) button{padding:7px 6px}
+}
+#pitch{position:fixed;inset:0;z-index:6;outline:none;cursor:crosshair;font-size:clamp(14px,2.2vh,22px);font-weight:800;font-variant-numeric:tabular-nums;--margin:max(10px,3vh)}
+#pitch :is(.matchScore,#shotBar,#shotOutcome){position:absolute;left:50%;translate:-50%;display:flex;align-items:center;gap:1em;white-space:nowrap;background:#102940f5;color:#fff8dd;border:1px solid #cbfff889;border-radius:1.8em;box-shadow:0 .15em .4em #06182b40;pointer-events:none}
+#pitch .matchScore{top:var(--margin);padding:.58em 1.2em}
+#goalPay{font-size:1.12em;min-width:3.6em}
+#shotDots{display:flex;gap:.38em}
+#shotDots i{width:.8em;aspect-ratio:1;border-radius:50%;background:#4b6372}
+#shotDots .next{outline:2px solid white;outline-offset:2px}
+#shotDots .goal{background:#56e2bc}
+#shotDots .star{background:#ffcf49;box-shadow:0 0 8px #ffe189}
+#shotDots .miss{background:#ee8159}
+#pitchPause{position:absolute;top:var(--margin);right:max(3vw,env(safe-area-inset-right));width:clamp(40px,6vh,56px);aspect-ratio:1;color:#16324a;background:#ffce4b;border-radius:50%;border:3px solid #16324a}
+#pitchPause svg{width:54%}
+#aimSpot{position:absolute;translate:-50% -50%;width:clamp(17px,3.1vh,37px);aspect-ratio:1;box-shadow:0 0 0 2px #103144,0 2px 4px #1122349c,inset 0 0 0 1px #103144;border:3px solid white;border-radius:50%;pointer-events:none}
+#aimSpot:before{content:'';position:absolute;inset:34%;background:#ffda50;box-shadow:0 0 0 1.5px #143a50;border-radius:50%}
+#pitch #shotBar{bottom:var(--margin);flex-direction:column;gap:.52em;border-radius:1.08em;padding:.7em 1.2em}
+#shotBar>div{display:flex;align-items:center;width:100%;gap:.75em}
+#shotBar span{flex:1;min-width:14em;height:.65em;background:linear-gradient(90deg,#8796b0,#ebb358 56%,#45ebbe 56% 78%,#f47d46 78%);border-radius:1em;position:relative}
+#shotPower{position:absolute;top:-35%;height:170%;width:.3em;border-radius:.2em;translate:-50%;background:white;box-shadow:0 0 0 2px #152839}
+#shotBar small{font-size:.8em;color:#daf5ff}
+#pitch #shotOutcome{top:53%;padding:.45em 1.1em;font-size:1.5em;color:#77fcd8}
+#pitch #shotOutcome.star{color:#ffda69;border-color:currentColor}
+#pitch #shotOutcome.miss{color:#ffb78e}
+#pitchDialog{position:absolute;inset:0;display:grid;place-items:center;background:#0c1e357a;cursor:default}
+#pitchDialog>div{display:grid;grid-template-columns:1fr 1fr;gap:.85em;text-align:center;min-width:min(90vw,22em);padding:1.45em;background:#132e42f7;border-radius:1.1em;border:1px solid #91ded2;box-shadow:0 .55em 2em #0a1b293b}
+#pitchDialog :is(b,strong,span){grid-column:1/-1}
+#pitchDialog b{color:#72e9d0}
+#pitchDialog strong{font-size:2em;color:#fff8e3}
+#pitchDialog span{color:#ffdc82}
+#pitchDialog button{border-radius:.58em;padding:.7em;background:#315064;font-weight:800}
+#pitchDialog #playMore{background:#ffce4b;color:var(--ink);grid-column:2;grid-row:4}
+#pitchExit{grid-column:1;grid-row:4}
+@media(max-height:515px){
+ #pitch .matchScore{padding:.45em .92em}
+ #pitch #shotBar{padding:.42em .98em;gap:.32em}
+}
+@media(max-height:360px){
+ #pitch #shotBar{padding:.35em .8em;gap:.1em;font-size:13px}
+}

@@ -143,3 +143,33 @@
  #crew button[aria-pressed=true]:after{width:17px;height:17px;line-height:17px;font-size:10px}
  #pilotPane .extras.mobile{margin:5px 0 0;font-size:11px;line-height:1.4}
 }
+
+#pianoDrop{position:absolute;right:var(--edge);bottom:var(--edge);isolation:isolate;overflow:hidden;border-radius:19px;background:linear-gradient(145deg,#304c64,#13283b);border:2px solid #d5ede4a6;color:#fff1cd;width:99px;height:94px;padding:4px 0 9px;box-shadow:0 3px 0 #15283a99,inset 0 0 0 2px #122d41}
+#pianoDrop svg{width:59%;height:auto;filter:drop-shadow(1px 2px #07182b)}
+#pianoDrop span{font-size:13px;letter-spacing:.06em}
+#pianoDrop kbd{position:absolute;top:6px;left:7px;color:#ffcf61;font:900 14px Arial}
+#pianoDrop i{position:absolute;bottom:3px;left:16%;height:3px;width:68%;border-radius:3px;background:#ffcb55;transform-origin:left}
+#pianoDrop:disabled{filter:saturate(.58)}
+#pianoDrop span{display:block}
+#pianoDrop .price{margin-top:2px}
+#payload:not(.ivory) .price{display:none}
+#payload.ivory{background:#222e40;color:#ffda88;box-shadow:inset 0 0 0 1px #ffcd60}
+#payload.ivory i{background:#ffcb55}
+#hud.shortCoins .price{color:#ffad96}
+#hud.shortCoins #pianoDrop,#hud.shortCoins #payload.ivory{border-color:#ffac88}
+@media(pointer:coarse){
+ #hud #pianoDrop{top:var(--edge);left:31%;right:auto;bottom:auto;display:flex;justify-content:center;gap:4px;width:clamp(78px,14vw,116px);height:max(34px,var(--tool));padding:1px 2px 4px;border-radius:12px;border-width:1px}
+ #pianoDrop svg{width:32%}
+ #pianoDrop span{font-size:clamp(10px,1.36vw,13px);line-height:1.1;letter-spacing:0}
+ #pianoDrop kbd{display:none}
+ #pianoDrop i{bottom:1px;height:2px}
+ #hud #payload.ivory{display:grid;grid-template-columns:auto auto;line-height:1.05;column-gap:5px;row-gap:1px;padding:3px 2px 6px}
+ #payload.ivory small{grid-column:2;grid-row:1 / span 2;font-size:10px}
+ #hud .price{font-size:clamp(10px,1.42vw,13px);margin-top:0}
+ #hud #demolished{max-width:55vw;white-space:normal;text-align:center;font-size:clamp(11px,1.6vw,16px);padding:5px 10px}
+ #hud:has(#toast:not([hidden])) #demolished{top:34%}
+ #hud[data-travel=air] #toast{top:calc(var(--edge) + var(--tool) + 5px);max-width:40vw;padding:5px 10px}
+ #hud[data-travel=air]:has(#toast:not([hidden])) #demolished{top:auto;bottom:26%;max-width:40vw}
+}
+@media(pointer:coarse) and (max-width:619px){#payload.ivory small{display:none}#hud #payload.ivory{grid-template-columns:auto}}
+@media(pointer:coarse) and (orientation:portrait){#hud #pianoDrop{top:32%;right:var(--edge);left:auto;height:40px}}

@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // Pass a different packed HTML and output directory to smoke-test a private build.
 const {chromium}=require('playwright');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
@@ -21,7 +22,7 @@ const out=path.resolve(process.argv[3]||path.join(__dirname,'../checks/new-story
  }));
  const tick=seconds=>page.evaluate(seconds=>window.storyStep(seconds),seconds);
  async function setup(){
-  await page.goto(url);await page.waitForSelector('#hud',{timeout:60000});
+  await page.goto(url);await enterGame(page,60000);
   // Real key and pointer events, deterministic physics time. Render once per
   // sampling interval rather than tying the race to capture performance.
   await page.evaluate(()=>{
@@ -82,7 +83,7 @@ const out=path.resolve(process.argv[3]||path.join(__dirname,'../checks/new-story
   await tick(8);
   const done=await state();assert.equal(done.data.earned[7],6);
   assert.equal(await page.evaluate(()=>nightGlow.value),0);
-  await page.reload();await page.waitForSelector('#hud',{timeout:60000});
+  await page.reload();await enterGame(page,60000);
   assert.equal((await state()).level,6);await key('r');
   const restored=await state();assert.deepEqual(restored.data.earned,done.data.earned);
   assert.equal(restored.level,0);

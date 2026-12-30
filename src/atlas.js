@@ -1,5 +1,8 @@
 'use strict';
 const campusMap=(()=>{
+ const tour=()=>papers.active?papers:campusRun;
+ const nextStop=()=>papers.active?papers.index:campusRun.count;
+ const stopLabel=i=>papers.active?(i||'取'):i+1;
  const paths=[
   'M12 2 22 12 12 22 2 12Z M12 7v6m0 3v.3',
   'M2 9 12 3l10 6H2ZM5 12v6m5-6v6m4-6v6m5-6v6M2 21h20',
@@ -139,7 +142,7 @@ const campusMap=(()=>{
    obstacles.push({x:go.x,y:go.y-(offset+34)/2,rx:17,ry:(offset+44)/2})
   }
   // Fan out nearby icons, keeping their exact anchors connected by a leader.
-  function badge(p,name,color,dx,dy,isGoal){
+  function badge(p,name,color,dx,dy,isGoal,number){
    const a=screen(p);
    if(a.x<0||a.x>w||a.y<0||a.y>h)return;
    let x=clamp(a.x,17,w-17),y=clamp(a.y,17,h-17);
@@ -150,7 +153,12 @@ const campusMap=(()=>{
     }
    }
    line(a,{x,y},ink,[],3);line(a,{x,y},color,[],1.4);
-   if(isGoal){
+   if(number!==undefined){
+    const current=number===nextStop(),done=number<nextStop();
+    dot(x,y,current?14:11,current?gold:done?green:ink);
+    ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=labelFont;
+    ctx.fillStyle=current||done?ink:paper;ctx.fillText(done?'✓':stopLabel(number),x,y+1);ctx.restore();
+   }else if(isGoal){
     path(x,y,'M0 -15L14 0 0 15 -14 0Z',red,paper,4);
     path(x,y,'M0 -6V1M0 6v.1',null,paper,3)
    }else{
@@ -159,8 +167,13 @@ const campusMap=(()=>{
      'M-6 -1h12v5H-6ZM-4 -1l1-4h6l1 4M-4 4v2m8-2v2';
     path(x,y,icon,null,ink,1.9)
    }
-   const item={x,y,rx:15,ry:15,s:{x:p.x,y:p.y,name}};
+   const item={x,y,rx:15,ry:15,s:places[number]||{x:p.x,y:p.y,name}};
    labels.push(item);obstacles.push(item)
+  }
+  if(tour().active){
+   const chain=tour().route.map(screen);
+   for(let i=1;i<chain.length;i++)line(chain[i-1],chain[i],i<=nextStop()?green:paper,[5,6],2);
+   tour().route.forEach((p,i)=>badge(p,p.name,paper,29,-24,false,i))
   }
   if(quest.target)badge(quest.target,'主线目标',red,26,-27,true);
   for(const car of armor.list)if(car!==armor.active){
@@ -202,7 +215,12 @@ const campusMap=(()=>{
    const r=el.getBoundingClientRect();
    controls.push({x:r.left-box.left+r.width/2,y:r.top-box.top+r.height/2,rx:r.width/2,ry:r.height/2})
   }
-  if(fresh){
+  if(fresh&&tour().active){
+   const pts=[actor(),...tour().route],xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+   const dx=max(...xs)-min(...xs),dy=max(...ys)-min(...ys);
+   scale=clamp(min((w-100)/max(1,dx),(h-54)/max(1,dy)),min(w/1590,h/1660),max(fit*13,5));
+   view.x=(min(...xs)+max(...xs))*.5;view.y=(min(...ys)+max(...ys))*.5
+  }else if(fresh){
    view.x=clamp(535,-200+w/(2*scale),max(595,1390-w/(2*scale)));
    if(w>1590*scale)view.x=595;
    view.y=-630;
@@ -225,7 +243,15 @@ const campusMap=(()=>{
   for(const [i,b] of [...ui.atlasStops.children].entries())b.setAttribute('aria-pressed',!!p&&p===places[i]);
   ui.atlasPlace.textContent=p?p.name||'自选地点':'选择传送地点';
   ui.atlasInfo.textContent=p?xy(p)+'   ·   '+dist(p)+' m':'放大查看楼名，点选地点';
-  ui.atlasGo.disabled=!p;
+  if(papers.active){
+   ui.atlasPlace.textContent=p?.name||'校报 · 已投递 '+papers.count+'/4';
+   ui.atlasInfo.textContent=p?dist(p)+' m · 送报中不可传送':'先到校部取报，再按顺序投递'
+  }else if(tour().active){
+   ui.atlasPlace.textContent=p?p.name||'校园跑':'校园跑 · 已打卡 '+nextStop()+'/5';
+   ui.atlasInfo.textContent=p?dist(p)+' m · 跑步中不可传送':'按 1 至 5 顺序打卡，虚线表示顺序'
+  }
+  ui.atlasGo.firstChild.nodeValue=papers.active?'返回送报':tour().active?'返回跑步':'确认传送';
+  ui.atlasGo.disabled=!p&&!tour().active;
   if(p){
    if(move)scale=max(scale,fit*1.52);
    const c=screen(p);
@@ -249,12 +275,17 @@ const campusMap=(()=>{
   if(!paused)setPause(true);
   ui.menu.hidden=true;openMap=true;root.hidden=false;keyAim=false;
   ui.atlasXY.textContent=xy(actor());ui.atlasStops.replaceChildren();
-  places=stops.map(([name,x,y],i)=>{
-   const goal=i===0&&!!quest.target;
-   if(goal){name='主线目标';x=quest.target.x;y=quest.target.y}
+  ui.atlasStops.classList.toggle('runList',tour().active);
+  root.querySelector('.atlas-fast b').textContent=papers.active?'校报 · 投递路线':tour().active?'校园跑 · 打卡顺序':'快速选点';
+  const options=tour().active?tour().route.map(({x,y,name},i)=>[(i<nextStop()?'✓':stopLabel(i))+' '+name,x,y]):stops;
+  places=options.map(([name,x,y],i)=>{
+   const goal=tour().active||i===0&&!!quest.target;
+   if(goal&&!tour().active){name='主线目标';x=quest.target.x;y=quest.target.y}
    const p={name,x,y,goal},b=document.createElement('button');
-   if(goal)b.dataset.goal='';
+   if(tour().active)b.dataset.checkpoint=i===nextStop()?'next':i<nextStop()?'done':'later';
+   else if(goal)b.dataset.goal='';
    b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+paths[!goal&&!i?1:i]+'"/></svg>'+name+'<small>'+dist(p)+' m</small>';
+   if(tour().active)b.querySelector('svg').remove();
    b.onclick=()=>choose(p,true);ui.atlasStops.append(b);return p
   });
   choice=null;resize(true);choose(null);field.focus({preventScroll:true})
@@ -267,6 +298,7 @@ const campusMap=(()=>{
   }else resume()
  }
  function confirm(){
+  if(tour().active){close(true);return}
   if(!choice)return;
   if(warp(choice.x,choice.y))close(true);
   else ui.atlasInfo.textContent='此处无法传送，请换个位置'

@@ -532,7 +532,8 @@ const Toys=(()=>{
       const pace=Math.abs(speed),strength=sat(pace/3.5);
       const vf=motion?.forward??pace,vs=motion?.side??0,vz=motion?.vz??0;
       weight+=((planting?0:strength)-weight)*fade;
-      sprint+=(smooth((pace-6.3)/6.7)-sprint)*fade;
+      const effort=mode==='run'?smooth((pace-2.2)/(runWatch.sprint-2.2)):smooth((pace-6.3)/6.7);
+      sprint+=(effort-sprint)*fade;
       const denom=Math.max(.1,Math.hypot(vf,vs));
       forward+=(vf/denom-forward)*direction;
       side+=(vs/denom-side)*direction;
@@ -546,7 +547,8 @@ const Toys=(()=>{
       const u=landingTime/.068,land=impact*u*Math.exp(1-u);
       t+=dt;
       const cadence=(.72+.96*sat(pace/6.7)+.59*sprint)*(tabby?1.075:1);
-      phase=(phase+dt*cadence*sat(pace/.7)*(1-.91*air))%1;
+      const stride=mode==='run'?runWatch.cadence(pace)/120:cadence*sat(pace/.7);
+      phase=(phase+dt*stride*(1-.91*air))%1;
       call=calling?Math.min(1,call+dt*3.7):0;
       crouch=planting?smooth(plant*5.1):Math.max(0,crouch-dt*4.1);
       const phoneUp=smooth(call);
@@ -698,7 +700,34 @@ const Toys=(()=>{
         bend(upper,sleeve,.265,s*(gripping?.98:.32),-1,gripping?-1.1:-.4)
       }
     }
-    animate(0);return {root,animate,device};
+    // Use the same two-bone chains and skin meshes in both locomotion modes.
+    // The bicycle supplies contact points in the pilot's local frame.
+    function ride(y,z,tilt,feet,grips){
+      gun.visible=device.visible=phone.visible=false;
+      hip.set(0,y,z+(mech?.073:tabby?.147:.129));
+      body.rotation.set(-tilt,0,0,'ZXY');
+      body.position.set(0,0,-hipZ).applyQuaternion(body.quaternion).add(hip);
+      head.rotation.set(tilt*.82+.012*cos(t*2.4),0,.025*sin(t*1.98));
+      if(curl)curl.rotation.y+=.36;
+      aim.copy(body.quaternion).invert();
+      for(const {s,thigh,shin,boot,upper,lower,hand,closed,cradle,point,handset} of limbs){
+        const i=s<0?0:1;
+        boot.rotation.set(0,0,0);
+        boot.position.copy(feet[i]);
+        a.set(s*.159,hip.y,hip.z);
+        c.copy(boot.position);c.z+=.14;
+        bend(thigh,shin,.302,s*.23,1,0);
+        closed.visible=true;cradle.visible=false;
+        if(point)point.visible=false;
+        if(handset)handset.visible=false;
+        a.set(s*(mech?.352:.301),0,shoulderZ);
+        c.copy(grips[i]).sub(body.position).applyQuaternion(aim);
+        hand.position.copy(c);
+        hand.quaternion.copy(aim);
+        bend(upper,lower,.281,s*.54,-.63,-1)
+      }
+    }
+    animate(0);return {root,animate,ride,device};
   }
   function charge(){
     const node=group();
@@ -937,5 +966,5 @@ const Toys=(()=>{
     }
     return {root,animate,release}
   }
-  return {hero,plane,charge,rocket,bomb};
+  return {hero,plane,charge,rocket,bomb,part,lamp};
 })();

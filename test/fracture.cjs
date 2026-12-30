@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const out=path.join(__dirname,'../checks/fracture');fs.mkdirSync(out,{recursive:true});
 const report={errors:[]};
@@ -9,7 +10,7 @@ const report={errors:[]};
  p.on('pageerror',e=>{report.errors.push(e.message); console.log(e.message.slice(0,540))});
  p.on('console',m=>{if(m.type()==='error'){report.errors.push(m.text().slice(-800));console.log(m.text().slice(-650))}});
  await p.goto(require('url').pathToFileURL(path.join(__dirname,'../爆米猫·校园大爆破.html')).href);
- await p.waitForSelector('#hud',{timeout:35000});
+ await enterGame(p,35000);
  const snap=async name=>p.screenshot({path:path.join(out,name+'.jpg'),quality:89,timeout:45000});
  await snap('start');
  await p.evaluate(()=>{

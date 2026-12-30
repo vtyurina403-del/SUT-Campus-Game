@@ -20,6 +20,7 @@ const quest=(()=>{
   ['准时开幕','完成全部 6 站主线',6]
  ];
  const key='burst.time.v1';
+ const stageReward=i=>i===stages.length-1?5000:2000,badgeReward=1000;
  let level=0,free=false,hits=0,lit=0,earned=Array(badges.length).fill(0),stored=true;
  try{
   const data=JSON.parse(localStorage.getItem(key)||'{}');
@@ -29,7 +30,8 @@ const quest=(()=>{
   if(level===5){lit=clamp(data.lit|0,0,6);hits=(lit&1)+((lit>>1)&1)+((lit>>2)&1)}
  }catch{stored=false}
  function save(){
-  try{localStorage.setItem(key,JSON.stringify({level,free,hits,earned,lit}))}catch{stored=false}
+  if(wallet.developer)return;
+  try{localStorage.setItem(key,JSON.stringify({level,free,hits,earned,lit}));stored=true}catch{stored=false}
  }
 
  const target=new V(),messages=[],bands=[],seals=new T.Group(),stamp=new T.Group(),box=new T.Group();
@@ -40,7 +42,8 @@ const quest=(()=>{
  const centers=[[472,-465,8],[487,-471,10],[503,-475,8]].map(p=>new V(...p));
  const colors=[0xff6047,0xffcb31,0x00e2d9];
  const num=i=>String(i+1).padStart(2,'0');
- const active=()=>!free&&level<stages.length;
+ const touring=()=>campusRun.active||papers.active;
+ const active=()=>!touring()&&!treasure.active&&!free&&level<stages.length;
  const live=()=>active()&&now>=activeAt;
  const actor=()=>inAir()?jet:armor.active?.pos||player;
  const boatDist=(o,p)=>hypot(o.x-p.x,o.y-p.y);
@@ -97,6 +100,12 @@ const quest=(()=>{
   o.position.copy(p);lamps.push(o)
  }
  function init(){
+  // Earlier saves recorded progress without paying for it. The wallet
+  // stores each claim alongside the balance, including genuine replays.
+  for(let i=0;i<level;i++)wallet.earn(stageReward(i),stages[i][0],'stage'+i);
+  badges.forEach(([name,,limit],i)=>{
+   if(earned[i]===limit)wallet.earn(badgeReward,name,'badge'+i)
+  });
   seal(seals,false);seal(stamp,true);
   block(box,navy,0,0,0,2.9,1.9,2.03);
   block(box,0x199ab7,0,0,.13,3.04,2.03,1.51);block(box,navy,0,0,.93,3.2,2.17,.31);
@@ -212,14 +221,20 @@ const quest=(()=>{
  }
  function update(){
   fireworks();
+  if(papers.active){target.copy(papers.target);return}
+  if(campusRun.active){if(campusRun.target)target.copy(campusRun.target);return}
+  if(treasure.active){
+   treasure.update();
+   if(treasure.active){target.copy(treasure.target);return}
+  }
   if(!active())return;
   if(level===2)race();else place();
   if(level===1)face(seals);
   if(level===3)face(stamp)
  }
  const ray=new T.Ray(),sphere=new T.Sphere();
- function pickGoal(o,d,len){
-  let best=pick(o,d,len);
+ function pickGoal(o,d,len,near=.05){
+  let best=pick(o,d,len,near);
   if(!live())return best;
   ray.set(o,d);
   function test(center,r){
@@ -227,7 +242,7 @@ const quest=(()=>{
    const p=ray.intersectSphere(sphere,new V());
    if(!p)return;
    const distance=p.distanceTo(o);
-   if(distance<=min(len,best?.distance??Infinity))best={point:p,distance}
+   if(distance>=near&&distance<=min(len,best?.distance??Infinity))best={point:p,distance}
   }
   if(level===1||level===3)test(target,level===1?1.48:1.92);
   if(level===5)for(const m of lamps)if(m.visible)test(m.position,2.83);
@@ -241,7 +256,7 @@ const quest=(()=>{
   if(level===3)return '击中飞行邮戳 '+hits+'/3';
   if(level===4)return charges.length?(coarse?'点手机拨号':'按两次 E 拨号'):'蓝箱旁长按安装 C4';
   if(inAir()){
-   if(airMode==='missile')return coarse?'点载荷切换核弹':'Q 切换核弹 · 瞄准湖心';
+   if(airMode!=='nuke')return coarse?'点载荷切换重磅航弹':'Q 重磅航弹 · 瞄准湖心';
    const close=boatDist(dropPoint,target)<10;
    return close?'现在投弹！':'对准湖灯投弹'
   }
@@ -249,13 +264,14 @@ const quest=(()=>{
  }
  function finish(bonus=false){
   const title=stages[level][0],last=level===5;
+  const paid=wallet.earn(stageReward(level),title,'stage'+level,true);
   level++;hits=lit=0;activeAt=now+.72;place();save();
   prizeEnd=0;
   for(let i=messages.length-1;i>=0;i--)if(messages[i][3])messages.splice(i,1);
-  messages.unshift([last?'湖畔之约　✓':num(level-1)+'　'+title+'　✓',last?ending:stages[level][2],last?7:5,true]);
+  messages.unshift([title+'　✓'+(paid?'　+'+formatScore(paid)+' 金币':''),last?ending:stages[level][2],last?7:5,true]);
   if(bonus){
    score+=1500;
-   if(score>best){best=score;try{localStorage.setItem('burst.best.v1',String(score))}catch{}}
+   recordBest()
    after('',0,0)
   }
   return last?6000:1500
@@ -299,25 +315,32 @@ const quest=(()=>{
    const v=min(maxVal,progress[i]);
    if(earned[i]>=v)return;
    dirty=true;earned[i]=v;
-   if(v===maxVal)messages.push(['成就解锁　★ '+name,badges[i][1],2.25])
+   if(v===maxVal){
+    const paid=wallet.earn(badgeReward,name,'badge'+i);
+    messages.push(['★ '+name+(paid?'　+'+formatScore(paid)+' 金币':''),badges[i][1],2.25])
+   }
   });
   if(dirty)save()
  }
 
  function reset(){
+  campusRun.stop();papers.stop();treasure.stop();
   cancelRace();reverse=false;
   level=hits=lit=prizeEnd=activeAt=blink=messages.length=0;
   rocketsFX.length=sparks.count=nightUntil=0;lighting(night);
   ui.prize.hidden=true;place();save()
  }
  function align(){
-  if(!active()||busy()||plant||phone)return;
+  if(campusRun.active){campusRun.align();return}
+  if(!(active()||treasure.active||papers.active)||busy()||plant||phone)return;
   place();
+  if(treasure.active)target.copy(treasure.target);
+  if(papers.active)target.copy(papers.target);
   const p=actor(),distance=boatDist(target,p);
   const a=atan2(target.x-p.x,target.y-p.y);
   if(inAir()){heading=a;bank=0;planeLook=0}
   else{
-   const aim=level===1||level===3||level===5;
+   const aim=!treasure.active&&!papers.active&&(level===1||level===3||level===5);
    const offset=aim&&!onWheels()&&!firstPerson?mix(arm,4.5,zoom)*clamp(camera.aspect*.237,.104,.411)*(camera.aspect<.87?1.44:1):0;
    yaw=a-Math.asin(clamp(offset/max(.01,distance),0,.65));
    pitch=firstPerson?clamp(atan2(target.z-p.z-eyeHeight(),distance),-.48,.48):
@@ -325,7 +348,9 @@ const quest=(()=>{
   }
  }
  function radar(ctx,x,y,r){
-  if(!active())return;
+  if(campusRun.active){if(!campusRun.target)return;target.copy(campusRun.target)}
+  else if(papers.active)target.copy(papers.target);
+  else if(!active()&&!treasure.active)return;
   let dx=(target.x-x)*r,dy=(y-target.y)*r;
   const k=min(1,143/max(.01,hypot(dx,dy)));
   ctx.save();ctx.translate(dx*k,dy*k);ctx.rotate(PI*.25);
@@ -334,14 +359,31 @@ const quest=(()=>{
   ctx.fillStyle='#ff4036';ctx.fillRect(-8,-8,16,16);ctx.restore()
  }
  function paint(){
+  if(campusRun.target)target.copy(campusRun.target);
+  if(papers.active)target.copy(papers.target);
   const a=active(),p=inAir()?jet:armor.active?.pos||player;
   const d=round(hypot(target.x-p.x,target.y-p.y));
   function label(el,v){if(el.textContent!==v)el.textContent=v}
-  label(ui.chap,free?'自由':a?'主线 '+(level+1)+'/6':'已通关');
-  label(ui.site,free?'校园漫游':a?stages[level][0]:'如约而至');
+  const collecting=treasure.active;
+  if(touring()!==ui.objective.classList.contains('runTrack')||papers.active!==ui.objective.classList.contains('delivering')){
+   ui.objective.classList.toggle('runTrack',touring());
+   ui.objective.classList.toggle('delivering',papers.active);
+   ui.objective.setAttribute('aria-label',papers.active?'校报投递进度':campusRun.active?'校园跑进度':'主线与成就');
+   label(ui.objective.querySelector('kbd'),touring()?'K':'J')
+  }
+  if(papers.active){
+   label(ui.chap,'送报 '+papers.count+'/4');label(ui.site,papers.target.name);
+   label(ui.order,(papers.index?'靠近投递 +1,000':'到校部取报')+' · '+d+' m')
+  }else if(campusRun.active){
+   label(ui.chap,'校园跑 '+campusRun.count+'/5');label(ui.site,campusRun.target?.name||'打卡完成');
+   label(ui.order,campusRun.target?'下一站 '+(campusRun.count+1)+' 号点 · '+d+' m':'还差 '+Math.ceil(campusRun.goal-campusRun.meters)+' m · 自由跑')
+  }else{
+  label(ui.chap,collecting?'集邮 '+treasure.collected+'/6':free?'自由':a?'主线 '+(level+1)+'/6':'已通关');
+  label(ui.site,collecting?'拾光邮路':free?'校园漫游':a?stages[level][0]:'如约而至');
   ui.prize.classList.toggle('skyPrize',inAir());
-  label(ui.order,free?'查看成就 · 继续主线':a?order()+' · '+d+' m':'查看成就 · 重玩主线');
-  ui.beacon.hidden=!live()||busy()||phone||!!plant;
+  label(ui.order,collecting?treasure.order()+' · '+d+' m':free?'集邮赚金币 · 继续主线':a?order()+' · '+d+' m':'集邮赚金币 · 重玩主线');
+  }
+  ui.beacon.hidden=!(live()||collecting||campusRun.target||papers.active)||busy()||phone||!!plant;
   if(!ui.beacon.hidden){
    const v=target.clone().project(camera),w=innerWidth,h=innerHeight;
    let x=(1+v.x)*w*.5,y=(1-v.y)*h*.5;
@@ -355,6 +397,16 @@ const quest=(()=>{
     y=max(49,y-16-min(.21*h,h*1.95/(max(1,camera.position.distanceTo(target))*2*Math.tan(camera.fov*PI/360))));
     icon.style.transform=''
    }
+   // When the objective is under the flight reticle the HUD already
+   // gives its distance. Keep the projected landing marker readable.
+   if(inAir()&&!out){
+    const aim=dropPoint.clone().project(camera);
+    if(abs(x-(1+aim.x)*w*.5)<100&&abs(y-(1-aim.y)*h*.5)<84)ui.beacon.hidden=true
+   }
+   // In a low viewport the distance is already shown in the objective.
+   // Keep the floating copy off the watch and its finish warning.
+   const nearWatch=campusRun.active&&!out&&abs(x-w*(coarse?.46:.5))<max(166,w*.17);
+   ui.beacon.classList.toggle('nearWatch',nearWatch&&y<(coarse?201:241));
    ui.beacon.style.left=x+'px';ui.beacon.style.top=y+'px';
    label(ui.beacon.lastElementChild,(out&&!coarse?'G  ·  ':'')+d+' m')
   }
@@ -365,34 +417,50 @@ const quest=(()=>{
   ui.prize.hidden=!ui.demolished.hidden||now>=prizeEnd||busy()||!!plant||phone
  }
  function bind(){
-  ui.objective.onclick=()=>{setPause(true);page(free||level===6?'honor':'story')};
-  for(const id of ['crew','story','honor','wall','author'])ui[id+'Tab'].onclick=()=>page(id)
+  ui.objective.onclick=()=>{setPause(true);page(touring()?'earn':'story')};
+  for(const id of ['crew','earn','story','honor','wall','author'])ui[id+'Tab'].onclick=()=>page(id)
  }
  function page(id){
-  for(const name of ['crew','story','honor','wall','author'])ui[name+'Tab'].setAttribute('aria-selected',id===name);
+  for(const name of ['crew','earn','story','honor','wall','author'])ui[name+'Tab'].setAttribute('aria-selected',id===name);
   ui.honorTab.querySelector('span').textContent='成就 '+earned.filter((v,i)=>v>=badges[i][2]).length+'/'+badges.length;
-  ui.menu.querySelector('header b').textContent=id==='crew'?'角色与操作':id==='wall'?'时光留言墙':id==='story'?'主线任务':id==='author'?'作者来信':'个人成就';
+  ui.menu.querySelector('header b').textContent=id==='earn'?'赚金币':id==='crew'?'角色与操作':id==='wall'?'时光留言墙':id==='story'?'主线任务':id==='author'?'作者来信':'个人成就';
   ui.pilotPane.hidden=id!=='crew';ui.book.hidden=id==='crew'||id==='author'||id==='wall';ui.wallPane.hidden=id!=='wall';ui.authorPane.hidden=id!=='author';
   ui.menu.querySelector('article').scrollTop=0;
   if(id==='wall')capsule.show();
   if(ui.book.hidden){ui.book.replaceChildren();return}
+  if(id==='earn'){campusRun.menu();return}
   const done=level===6,story=id==='story';
   let html='<div class="intro"><b>'+(story?'明天寄来的明信片':'校园勋章册')+'</b><p>'+
    (story?(done?ending:stages[level][2]):
-   (stored?'记录个人最佳进度，复原校园后保留。':'当前窗口无法保存，成就仅在本次游戏中有效。'))+'</p></div>';
+   ('每枚勋章首次解锁奖励 '+formatScore(badgeReward)+' 金币。'+(stored?'复原校园后保留成就。':'当前窗口无法保存，成就仅在本次游戏中有效。')))+'</p></div>';
   if(story){
+   html=(touring()?'<button id="manageRun">'+(papers.active?'送校报':'校园跑')+'进行中 · 查看进度</button>':treasure.card())+html+
+    '<div class="questBtns"><button id="roam">'+(free?'继续主线':'自由漫游')+'</button><button id="follow">'+(done?'重玩主线':'朝向目标并继续')+'</button></div>';
    html+='<ol class="chapters">'+stages.map(([name,instruction],i)=>
-    '<li class="'+(i<level?'passed':i===level?'current':'')+'"><i>'+(level>i?'✓':num(i))+'</i><b>'+name+'</b><span>'+(i===level?order():instruction)+'</span></li>').join('')+'</ol>'+
-    '<div class="questBtns"><button id="roam">'+(free?'继续主线':'自由漫游')+'</button><button id="follow">'+(done?'重玩主线':'朝向目标并继续')+'</button></div>'
+    '<li class="'+(i<level?'passed':i===level?'current':'')+'"><i>'+(level>i?'✓':num(i))+'</i><b>'+name+'</b><span>'+(i===level?order():coarse&&i===0?'靠近小动物，点摸摸':instruction)+'</span><em class="bounty">'+(level>i?'已领 ':'+')+formatScore(stageReward(i))+'</em></li>').join('')+'</ol>'+
+    '<p class="stagePay">每站完成自动发放金币，重玩仍有奖励。</p>'
   }else{
    html+='<div class="medals">'+badges.map(([name,note,n],i)=>
     '<div class="'+(earned[i]>=n?'won':'')+'"><svg viewBox="0 0 46 54"><path d="M10 28v25l13-8 13 8V28" fill="#288f94"/><circle cx="23" cy="21" r="19"/><use href="#star" width="29" height="29" x="8.5" y="6.5"/></svg><div><b>'+name+'</b><small>'+note+'</small><progress value="'+earned[i]+'" max="'+n+'"></progress></div></div>').join('')+'</div>'
   }
   ui.book.innerHTML=html;
   if(story){
-   $('#roam').onclick=()=>{free=!free;cancelRace();place();save();resume()};
-   $('#follow').onclick=()=>{free=false;if(done)reset();place();save();align();resume()}
+   if(touring())$('#manageRun').onclick=()=>page('earn');
+   else $('#postRunToggle').onclick=()=>{
+    if(treasure.active)treasure.stop('已结束集邮');
+    else if(!treasure.start())return;
+    cancelRace();place();
+    if(treasure.active)target.copy(treasure.target);
+    resume()
+   };
+   $('#roam').onclick=()=>{campusRun.stop();papers.stop();treasure.stop();free=!free;cancelRace();place();save();resume()};
+   $('#follow').onclick=()=>{campusRun.stop();papers.stop();treasure.stop();free=false;if(done)reset();place();save();align();resume()}
   }
  }
- return {init,bind,update,paint,align,radar,reset,page,pick:pickGoal,hit,after,pet,get stage(){return level},get target(){return active()?target:null}}
+ function pianoUnlocked(){
+  messages.unshift(['图书馆倒塌 · 天降钢琴已解锁',
+   (coarse?'点天降钢琴':'按 7')+' 或切换轰炸机载荷，每架 '+formatScore(wallet.cost)+' 金币。'+(wallet.stored?'复原后仍可使用。':'本次解锁仅当前窗口有效。'),4])
+ }
+ return {init,bind,update,paint,align,radar,reset,page,pianoUnlocked,sideQuest(){cancelRace();place()},pick:pickGoal,hit,after,pet,
+  get stored(){return stored},get stage(){return level},get target(){return active()?target:null}}
 })();

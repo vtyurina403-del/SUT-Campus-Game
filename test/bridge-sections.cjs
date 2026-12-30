@@ -1,9 +1,10 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // Offline journey using normal inputs, then controlled impacts to probe all
 // five authored bridge footprints and their narrowest surviving routes.
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
-const file=pathToFileURL(process.env.BURST_HTML||path.join(__dirname,'../爆米猫·校园大爆破.html')).href;
+const file=pathToFileURL(process.env.TEST_HTML||process.env.BURST_HTML||path.join(__dirname,'../又见沈工大.html')).href;
 const out=path.join(__dirname,'../checks/bridge-sections');
 const data={errors:[],file:path.basename(file),viewport:{width:1152,height:648}};
 (async()=>{
@@ -14,7 +15,7 @@ const data={errors:[],file:path.basename(file),viewport:{width:1152,height:648}}
   page.on('pageerror',e=>data.errors.push(e.message.slice(0,450)));
   page.on('console',m=>{if(m.type()==='error')data.errors.push(m.text().slice(0,450))});
   const snap=name=>page.screenshot({path:path.join(out,name+'.jpg'),quality:92});
-  await page.goto(file);await page.waitForSelector('#hud',{timeout:60000});
+  await page.goto(file);await enterGame(page,60000);
   await page.evaluate(()=>{
    renderer.setAnimationLoop(null);
    const step=t=>{
@@ -43,7 +44,11 @@ const data={errors:[],file:path.basename(file),viewport:{width:1152,height:648}}
     trackSun(p);cull(p,false);debris.view(p,false);renderer.render(scene,camera);
     return canvas.toDataURL('image/jpeg',.94).split(',')[1]
    }
-   window.decks={step,sample,hit,overhead};
+   function imprint(b,t){
+    const {x,y}=spanPoint(b,t),i=deckIndex(b,Math.floor(x*4),Math.floor(-y*4));
+    return deckPixels[i+3]&7
+   }
+   window.decks={step,sample,hit,overhead,imprint};
    const p=spanPoint(2,.5);
    warp(p.x,p.y);yaw=0;pitch=-.39;step(.2);
   });
@@ -65,7 +70,87 @@ const data={errors:[],file:path.basename(file),viewport:{width:1152,height:648}}
   await page.keyboard.press('r');
   const restored=await observe('four-reset');
   assert(!restored.damagedSpans&&restored.center.walk&&restored.center.lot===60002);
+  // The shot mask is cosmetic, even for overlapping air drops. A permitted
+  // hit must still open the exact patch previously marked by an IFV.
+  data.marks={};
   for(const b of [1,2,3,4,5]){
+   const checks=data.marks[b]=await page.evaluate(b=>{
+    const {sample,imprint,step}=decks;clearPlay();
+    const types=['ifv','rpg','tank','salvo','encore','nuke'];
+    const position=i=>.22+i*.56/(types.length-1);
+    const samples=types.map((type,i)=>{
+     const t=position(i),before=sample(b,t);
+     const point=new V(before.x,before.y,before.top);
+     blast(point,type);
+     if(i===0){
+      const single=imprint(b,t);blast(point,type);
+      const burst=imprint(b,t);
+      for(let j=0;j<7;j++)blast(point,type);
+      if(!single||burst<=single||imprint(b,t)!==burst)throw Error('unbounded or missing IFV burst mark on '+b)
+     }
+     return {type,before,after:sample(b,t),size:imprint(b,t)}
+    });
+    step(2.2);
+    return {samples,spans:damagedSpans,geometry:deckCuts.size,broken:deckGaps.size,
+     safe:types.every((_,i)=>sample(b,position(i)).walk)}
+   },b);
+   assert(checks.safe&&!checks.spans&&!checks.geometry&&!checks.broken,'unexpected structural damage on '+b);
+   for(const s of checks.samples){
+    assert(s.size>0,s.type+' failed to mark '+b);
+    assert.deepEqual(s.after,s.before,s.type+' changed the crossing '+b)
+   }
+   if(b===5){
+    const image=await page.evaluate(()=>{decks.step(8);return decks.overhead(5)});
+    fs.writeFileSync(path.join(out,'lake-marks.jpg'),Buffer.from(image,'base64'))
+   }
+   assert(await page.evaluate(b=>{
+    const {hit,sample,imprint}=decks;hit(b,.22,'missile');
+    const hole=sample(b,.22),size=deckCuts.get(b)?.length;
+    blast(new V(hole.x,hole.y,hole.z),'tank');
+    const open=hole.gone&&!imprint(b,.22)&&imprint(b,.78)>0;
+    // Put new hits on both remaining approaches, including the extra
+    // paving at the land end of the arch.
+    for(const t of [b<=3?-.006:.025,b===4?1.06:.975]){
+     const before=sample(b,t);
+     hit(b,t,'ifv');
+     const after=sample(b,t);
+     if(before.lot!==60000+b||!imprint(b,t)||after.lot!==before.lot||after.z!==before.z||after.gone)return false
+    }
+    if(deckCuts.get(b).length!==size)return false;
+    clearPlay();return open&&!deckPixels.some(Boolean)&&!deckCuts.size&&!deckGaps.size&&sample(b,.22).walk
+   },b),'cut or reset failed on marked bridge '+b)
+  }
+  // Launch actual aircraft payloads at the same point. The weapon at
+  // release, not the currently selected ammunition, determines the cut.
+  data.flight=await page.evaluate(()=>{
+   localStorage.setItem('sut.wallet.v1',JSON.stringify({version:1,atom:true,piano:true,balance:42000}));
+   wallet.refresh();choose('plane');
+   const shots=[];
+   for(let b=1;b<=5;b++)for(const type of ['nuke','piano','atom','missile']){
+    clearPlay();
+    const p=spanPoint(b,.5),e=spanPoint(b,1).sub(spanPoint(b,0));
+    jet.copy(p).setZ(85);heading=atan2(e.x,e.y);jet.addScaledVector(F(heading),-lead());
+    renderGame(0);switchPayload(type);action();
+    const shot=airborne[0]?.type;
+    switchPayload(type==='missile'?'nuke':'missile');
+    for(let i=0;i<108;i++){now+=1/40;elapsed.value=now;tickActions(1/40)}
+    const {gone,walk,lot}=decks.sample(b);
+    shots.push({b,type,shot,remaining:airborne.length,gone,walk,lot,marked:decks.imprint(b,.5),
+     spans:damagedSpans,cut:deckCuts.get(b)?.length||0})
+   }
+   clearPlay();warp(HOME.x,HOME.y);
+   return shots
+  });
+  for(const s of data.flight){
+   assert.equal(s.shot,s.type);assert.equal(s.remaining,0);
+   const cuts=['piano','atom','missile'].includes(s.type);
+   assert.equal(s.gone,cuts,'unexpected collapse for '+s.type+' on '+s.b);
+   assert.equal(s.walk,!cuts);assert.equal(s.lot===60000+s.b,!cuts);
+   assert.equal(s.spans,s.gone?1:0);assert.equal(!!s.marked,!s.gone)
+  }
+  for(const b of [1,2,3,4,5]){
+   const area=type=>data.flight.find(s=>s.b===b&&s.type===type).cut;
+   assert(area('atom')>area('piano')&&area('piano')>area('missile'),'payload cut sizes on '+b);
    const result=data[b]=await page.evaluate(b=>{
     const {hit,sample,step}=decks;clearPlay();step(.1);
     const at=t=>sample(b,t),before=at(.5);

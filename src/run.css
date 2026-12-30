@@ -1,0 +1,241 @@
+/* The ticket stays readable in the journal's narrow landscape layout. */
+#earnNow{position:absolute;left:calc(100% + 9px);top:4px;display:flex;gap:7px;align-items:center;padding:9px 12px;background:#ffcf49;color:#102a40;border:3px solid var(--ink);border-radius:13px;white-space:nowrap;box-shadow:inset 0 2px #ffedac}
+#earnNow .coin{font-weight:900;line-height:1.2;font-family:inherit;font-size:15px;color:inherit}
+#earnNow kbd{font:900 12px Arial;border-radius:4px;background:#12293b;color:#ffcf49;padding:3px 5px}
+#hud.film #earnNow,#hud.running :is(#actions,#reticle,#dock,#pianoDrop,#airInfo,#salvoInfo,#integrity,#pins,#beatGuide){display:none!important}
+#tabs #earnTab:not([aria-selected=true]),#tabs #earnTab:not([aria-selected=true]) svg{color:#ffda79}
+#runMeter,#runButtons,#rhythm{position:absolute;display:flex;align-items:center;justify-content:center;gap:9px}
+#runMeter{left:50%;top:var(--edge);translate:-50%;width:clamp(238px,24vw,304px);display:grid;gap:7px;padding:10px 16px 11px;font:800 16px/1.2 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;border-radius:16px;border:1px solid #203c52;background:#10293ff5;color:#fffae8;box-shadow:0 3px #10253752,inset 0 1px #ffffff2a;font-variant-numeric:tabular-nums;white-space:nowrap;justify-content:stretch;justify-items:stretch}
+.runHead{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+#runMeters{font-size:1.12em;font-weight:900;letter-spacing:.012em}
+#runTime,#runLeft{font:800 .9em/1.1 Arial,"Microsoft YaHei UI",sans-serif}
+#runTime{color:#c2d8e5;margin-left:auto;margin-right:.4em}
+#runLeft{color:#76efdc}
+#runLeft.urgent{color:#ffad6e}
+@media(max-width:1150px){.runHead{font-size:.88em;gap:3px}#runTime{margin-right:.2em}}
+#runBar{width:100%;height:4px;overflow:hidden;background:#435a68;border-radius:9px}
+#runBar i{display:block;width:100%;height:100%;transform-origin:left;background:#52f2cd}
+#runMeter.met #runBar i{background:#ffd257}
+#runMeter.met #runMeters{color:#ffda65}
+.runStats{display:grid;grid-template-columns:1.13fr 1fr .98fr;align-items:center;line-height:1.23}
+.runStats>span{display:grid;gap:2px;place-items:center}
+.runStats>span+span{border-left:1px solid #ffffff29}
+.runStats b{font-size:1.13em;letter-spacing:.01em;color:#fff9e9}
+.runStats small{font-size:.77em;font-weight:600;color:#c1d8e5}
+#runBand{color:#74f4d7;font-size:.98em}
+#runBand.warn{color:#ffae70}
+#hud.running #beacon.nearWatch{display:none}
+#hud.running #mission{visibility:hidden}
+#hud.running #earnNow{inset:71px 6px auto 8px;justify-content:center;padding:4px;border-width:1px;border-radius:9px;z-index:1}
+#hud.running #earnNow .coin{font-size:14px}
+#runButtons{right:calc(var(--edge) + 2vw);bottom:10vh}
+#runButtons button{background:var(--ink);border:2px solid #85e9d0;color:#fff7d7;border-radius:50%;width:clamp(48px,8.5vh,65px);aspect-ratio:1;box-shadow:0 3px #11233470;font-size:14px}
+#runButtons #runSwap{border-color:#ffd357;color:var(--ink);background:#ffce49}
+#runButtons #runSprint{background:#0f514d;color:#e7fff5;border-color:#64eac7;touch-action:none}
+#runButtons #runSprint.pressed{background:#75f4cf;color:#10293f;box-shadow:inset 0 2px #2275684d;transform:translateY(2px)}
+#rhythm{bottom:7%;left:50%;translate:-50%;background:#ffe181;padding:12px 18px;color:#14273c;border-radius:22px;border:2px solid #122446;box-shadow:0 2px #13273966;white-space:nowrap}
+#rhythm.late{background:#ff8c5d}
+#unlockCard.pianoPrice .atomSymbol,#unlockCard:not(.pianoPrice) .pianoSymbol{display:none}
+#manageRun,#runMap{background:var(--teal);color:white;border-radius:11px;min-height:42px;padding:9px 15px}
+#manageRun{width:100%;margin-bottom:10px}
+.earnGrid{display:grid;grid-template-columns:1.25fr 1fr;gap:var(--gap);align-items:stretch}
+.campCard{position:relative;display:flex;flex-direction:column;gap:18px;background:linear-gradient(145deg,#10354a,#125059);color:#fffaeb;padding:21px;border-radius:17px;overflow:hidden;isolation:isolate}
+.campCard:before{content:'';position:absolute;z-index:-1;width:315px;height:160px;border-radius:140px;rotate:-34deg;opacity:.14;right:-129px;bottom:-10px;box-shadow:0 0 0 2px #81f0d9,0 0 0 10px #125059,0 0 0 12px #81f0d9,0 0 0 20px #125059,0 0 0 22px #81f0d9,0 0 0 30px #125059,0 0 0 32px #81f0d9}
+.runTitle,.runChoices,.rideChoices,.runBottom{display:flex;align-items:center;gap:9px}
+.runTitle strong{font-size:24px;font-style:italic;line-height:1.3;font-weight:950;letter-spacing:.03em}
+.runTitle span{color:#c9ebe5;font-size:13px;margin-left:auto;font-variant-numeric:tabular-nums}
+.runTitle .coin{font-size:17px}
+.runChoices{background:#092b3d;border-radius:12px;padding:4px;justify-content:space-evenly;min-height:42px}
+.runChoices button,.rideChoices button,.runBottom button{flex:1;background:none;color:inherit;padding:9px 4px;border-radius:9px;font-size:15px;font-weight:800}
+.runChoices button[aria-pressed=true]{background:#85ecd4;color:#10374a}
+.rideChoices button{color:#e2faf2;border:2px solid #548580;border-radius:12px;background:#143746b3;padding:14px 2px;gap:7px}
+.rideChoices img{width:100%;max-height:112px;object-fit:contain;pointer-events:none}
+.journal .rideChoices button,.journal .runChoices button{transition:box-shadow .16s}
+.rideChoices button{padding:6px 0 12px}
+#campusMap #atlasStops button[data-checkpoint=next]{background:#ffdc77}
+#campusMap #atlasStops button[data-checkpoint=done]{background:#b9ecd7}
+#hud.running #toast{top:auto;bottom:17%;pointer-events:none}
+@media (pointer:coarse) and (orientation:landscape){
+ #hud.running #toast{bottom:22%;max-width:41vw}
+ #hud #toast.runFinish{top:max(26%,91px);color:#8fffea}
+ #atlasStops.runList{grid-auto-rows:minmax(25px,1fr);gap:4px}
+}
+.rideChoices button[aria-pressed=true]{background:#fff9e6;color:#14364e;border-color:#ffcc5c;box-shadow:0 3px 0 #df8d27}
+#routeTip{color:#dcf6ed;font-size:14px;font-weight:500;line-height:1.65;min-height:3.3em}
+.runBottom{margin-top:auto}
+.runBottom #runStart{background:#ffcd45;color:#11283a;font-size:17px;font-weight:900;box-shadow:inset 0 -3px #e09a2d;padding:12px 5px;flex:2}
+#endRun{border:1px solid #9acec8}
+.earnList{display:grid;grid-template-rows:auto repeat(3,1fr);gap:10px}
+#book .earnList .postRun,.earnList>button:not(#runMap),.earnList>div{display:grid;grid-template-columns:1fr auto;align-content:center;align-items:center;text-align:left;justify-items:start;gap:5px;border-radius:13px;margin:0;padding:14px 16px}
+.earnList>button:not(#runMap),.earnList>div{color:#19394a;background:var(--card);border:1px solid #ccded5}
+.earnList strong{font-size:16px}
+.earnList b{color:#976111;font-size:14px}
+#book .earnList .postRun svg{display:none}
+#book .earnList .postRun b{color:var(--ink)}
+#book .earnList .postRun em{display:block;margin:3px 0}
+#book .earnList .postRun button{padding:10px;grid-column:2;grid-row:1}
+#book .earnList .postRun p{display:none}
+.earnList span{grid-column:1/-1;font-weight:500;font-size:13px;color:#516674}
+.earnList button>span:after{content:'　→';color:#08766f}
+.earnGrid button:hover{filter:brightness(1.06);box-shadow:0 0 0 2px #36c8ad}
+.earnGrid button:focus-visible{outline:3px solid #f59226;outline-offset:2px}
+@media(min-width:921px) and (max-height:730px){
+ #tabs button{padding-block:8px}
+ .brand{padding-block:16px}.journal .art{min-height:0}
+}
+@media(max-height:710px),(max-width:980px){
+ .campCard{padding:13px;gap:11px}
+ .rideChoices button{padding:8px 2px}.rideChoices img{max-height:64px}
+ #book .earnList .postRun,.earnList>button:not(#runMap),.earnList>div{padding:10px}
+ .earnList{gap:6px}
+ .runTitle strong{font-size:20px}
+ #routeTip{font-size:13px}
+}
+@media(max-height:515px){
+ #menu:has(.earnGrid) .sheets header{height:0;min-height:0;padding:0;border:0}
+ #menu:has(.earnGrid) .sheets header b,#menu:has(.earnGrid) #record,#menu:has(.earnGrid) footer{display:none}
+ #menu:has(.earnGrid) #journalClose{position:absolute;top:6px;right:8px;z-index:10}
+ #menu:has(.earnGrid) #tabs{margin-right:42px}
+ #menu:has(.earnGrid) .journal{position:relative}
+ .campCard{padding:10px 12px;gap:7px}
+ .runTitle strong{font-size:17px}.runTitle .coin,.runBottom #runStart{font-size:14px}
+ .runTitle span,.earnList span,#book .earnList .postRun em,.earnList b{font-size:11px}
+ .runChoices{padding:2px;min-height:31px}
+ .runChoices button,.rideChoices button,.runBottom button{font-size:12px;padding:6px 2px}
+ .rideChoices button{gap:2px}.rideChoices img{max-height:clamp(38px,calc(100vh - 277px),84px)}
+ #routeTip{font-size:12px;line-height:1.4;min-height:2.8em}
+ .runBottom #runStart{padding:8px 2px}
+ .earnList strong,#book .earnList .postRun b{font-size:14px}
+ #book .earnList .postRun,.earnList>button:not(#runMap),.earnList>div{gap:2px;padding:5px 9px}
+ #book .earnList .postRun button{font-size:12px;padding:9px}
+ #tabs button{font-size:12px}
+}
+@media(max-width:690px){#tabs button svg{display:none}}
+@media(max-width:570px){
+ #tabs{display:grid;grid-template-columns:repeat(3,1fr)}
+ .earnGrid{grid-template-columns:1fr}
+}
+@media(pointer:fine){
+ #runButtons #runSprint{width:120px}
+ #runButtons button{width:78px;aspect-ratio:auto;border-radius:12px;height:42px}
+}
+@media(pointer:coarse){
+ #earnNow{top:67px;left:calc(100% + 7px);padding:10px}
+ #earnNow kbd{display:none}
+ #runButtons{right:7vw;bottom:14vh}
+ #runButtons #runSprint{width:clamp(56px,12vh,76px);font-size:16px}
+ #rhythm{font-size:12px}
+}
+@media(pointer:coarse) and (orientation:landscape){
+ #runMeter{left:46%;width:min(30vw,284px);font-size:clamp(11px,1.74vw,16px);gap:4px;padding:5px 8px 6px;border-radius:12px}
+ .runStats small{font-size:max(9px,.78em)}
+ #runBar{height:3px}
+ #hud[data-travel=air] #earnNow{top:74px}
+}
+@media(max-width:610px){
+ #earnNow{top:100%;left:5px}
+}
+@media(orientation:portrait){
+ #runMeter{top:156px;left:50%;width:220px;font-size:13px;gap:5px}
+}
+
+#playNotice{position:absolute;bottom:4px;left:50%;translate:-50%;font:600 12px/1.35 "Microsoft YaHei UI",sans-serif;color:#fffde6dd;letter-spacing:.09em;text-shadow:0 1px 2px #10233d,0 0 4px #14283e;white-space:nowrap;pointer-events:none}
+#hud.film #playNotice{display:none}
+#pianoDrop.pianoLocked i,#hud .pianoLocked .price:before{display:none}
+#hud .pianoLocked .price{color:#c0ddd9}
+#runAverage{font-size:max(10px,.79em);letter-spacing:.02em;font-weight:700;color:#98f7d7;border-top:1px solid #ffffff24;padding-top:5px}
+#runAverage.warn{color:#ffbc83}
+#runRisk{background:#ffbe85;color:#392310;border-radius:6px;font-size:max(10px,.78em);font-weight:800;padding:4px 0;line-height:1.25;white-space:normal}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:480px){
+ #runMeter{gap:2px;padding-block:4px}
+ #runAverage{padding-top:2px}
+ #runRisk{padding-block:2px;line-height:1.2}
+ #runButtons{gap:6px}
+}
+.paceRule{display:flex;flex-wrap:wrap;column-gap:.6em;font-size:13px;font-weight:700;color:#ffdd85;margin-top:-8px}
+.paceRule span:first-child{color:#fff8e6}
+.paceRule span:last-child{text-wrap:balance}
+#book .delivery{display:flex;align-items:center;gap:7px;border:1px solid #88cfbb;background:#e1f7ee;padding:12px 14px;border-radius:13px}
+.delivery>div{flex:1;color:var(--ink);line-height:1.45}
+.delivery b{margin-left:9px;color:#096157}
+.delivery small{display:block;margin-top:3px;color:#335c5b;font-size:13px}
+.delivery button,.equipment button b{color:white;background:#0d635f;border-radius:9px;font-size:13px;padding:10px 12px;font-weight:800}
+#paperEnd{background:#c4e8de;color:var(--ink)}
+.earnList{grid-template-rows:auto auto repeat(3,1fr)}
+.earnList>button:not(#runMap),.earnList>div{padding-block:10px}
+.equipment{display:grid;grid-template-columns:1.25fr 1fr;gap:var(--gap);margin-top:var(--gap)}
+.equipment button{display:flex;align-items:center;gap:12px;padding:16px 13px;background:#16364a;border:1px solid #17394d;border-radius:15px;text-align:left;color:#fffcf1}
+.equipment button:hover:not(:disabled){box-shadow:0 0 0 2px #38c9ad}
+.equipment button:focus-visible{outline:3px solid #ef942a}
+.equipment span{flex:1;display:grid;gap:4px}
+.equipment strong{font-weight:900;font-size:17px}
+.equipment small{color:#d3ebe7;font-size:13px;font-weight:500}
+.equipment button b{background:#ffce50;color:#122b40}
+.equipment button:disabled b{color:#b9dfde;background:#305061}
+.equipment svg{width:45px;flex-shrink:0}
+#libraryAccess{background:#24435a}
+#libraryAccess b{background:#98efd6}
+@media(max-width:1060px),(max-height:790px){
+ .paceRule{font-size:12px;margin:0}
+ .campCard{gap:12px;padding:16px}
+ .rideChoices img{max-height:78px}
+ .equipment button{padding:11px 10px;gap:8px}
+ .equipment svg{width:34px}
+ .equipment small,.delivery small{font-size:12px}
+ .delivery button,.equipment button b{font-size:12px;padding:9px}
+ #book .delivery{padding:8px 10px}
+ .earnList>button:not(#runMap),.earnList>div{padding-block:7px}
+}
+@media(max-height:515px),(max-width:810px){
+ .campCard{padding:10px;gap:6px}
+ .rideChoices img{max-height:clamp(36px,calc(100vh - 292px),82px)}
+ .paceRule{font-size:11px;line-height:1.3}
+ #book .delivery{padding:5px 9px;gap:4px}
+ .delivery small{margin-top:0}
+ .delivery b,.delivery small,.equipment small,.equipment button b{font-size:11px}
+ .equipment button{gap:6px;padding:7px;border-radius:11px}
+ .equipment svg{width:29px}
+ .equipment strong{font-size:14px}
+ .delivery button,.equipment button b{padding:8px 6px}
+ .earnList>button:not(#runMap),.earnList>div{padding-block:5px}
+ #playNotice{font-size:10px;bottom:2px}
+}
+@media(max-width:690px){.equipment svg{display:none}}
+@media(max-width:570px){.equipment{grid-template-columns:1fr}}
+@media(pointer:coarse) and (orientation:landscape){
+ #playNotice{top:var(--edge);bottom:auto;left:56%;font-size:10px;letter-spacing:0}
+ #hud:is(.running,[data-travel=air],[data-travel=car]) #playNotice{top:auto;bottom:1px;left:50%}
+}
+
+@media(pointer:coarse) and (orientation:landscape){
+ #hud #playNotice{bottom:3px;top:auto;left:var(--edge);translate:0;font-size:10px}
+}
+@media(min-width:571px) and (max-height:515px){
+ #book:has(.earnGrid){display:grid;grid-template-columns:1.2fr 1fr;gap:6px 9px}
+ .earnGrid{display:contents}
+ .campCard{grid-row:1/3}
+ .earnList{grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,auto);gap:5px}
+ .earnList>section,.earnList>#runMap,.earnList>div{grid-column:1/-1}
+ .earnList>div span,.earnList>button span{display:none}
+ .earnList>button:not(#runMap),.earnList>div{grid-template-columns:1fr auto;padding:5px 6px}
+ .earnList strong,.earnList b{font-size:12px}
+ .earnList>button:not(#runMap) b{font-size:10px}
+ .earnList>button:not(#runMap) strong{font-size:11px}
+ #book .delivery,#book .earnList .postRun{padding:4px 8px}
+ #book .delivery strong{font-size:14px}
+ #book .earnList .postRun em{margin:0}
+ .equipment{grid-template-columns:1fr;gap:5px;margin:0}
+ .equipment button{padding:4px 8px}
+ .equipment svg{width:25px}
+ .equipment span{gap:0}
+ .equipment button b{padding:7px}
+ .equipment strong{font-size:13px}
+}
+@media(min-height:516px) and (max-height:650px) and (min-width:811px){
+ .campCard{gap:8px;padding:12px}
+ .rideChoices img{max-height:57px}
+ .earnList{gap:5px}
+ #book .earnList .postRun,.earnList>button:not(#runMap),.earnList>div{padding-block:5px}
+ .equipment{margin-top:9px}
+ .equipment button{padding-block:8px}
+}

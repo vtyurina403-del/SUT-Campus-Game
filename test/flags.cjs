@@ -1,3 +1,4 @@
+const enterGame=require('./enter-game.js');
 const {chromium}=require('playwright');
 const path=require('node:path'),{pathToFileURL}=require('node:url'),fs=require('node:fs'),assert=require('node:assert');
 const size=process.argv[3]||'1200x720',touch=process.argv.includes('touch');
@@ -14,7 +15,7 @@ try{
  page.on('requestfailed',r=>issue(r.url().slice(0,96)));
  page.on('request',r=>{if(!r.url().startsWith('data:')&&r.url()!==file)issue(r.url().slice(0,96))});
  const t=Date.now();
- await page.goto(file,{waitUntil:'load'});await page.waitForSelector('#hud',{timeout:40000});
+ await page.goto(file,{waitUntil:'load'});await enterGame(page,40000);
  // Verify the baked mesh actually loaded by the shipped HTML, independently
  // of the generator. Local coordinates are measured from the pole and top hem.
  const flagsReport=await page.evaluate(()=>{

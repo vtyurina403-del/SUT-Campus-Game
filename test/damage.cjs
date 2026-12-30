@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // Exercise the packed, offline build. Control the simulation clock separately
 // from the camera so the before/after pairs have the same framing.
 const {chromium}=require('playwright');
@@ -18,7 +19,7 @@ const data={},errors=[];
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))});
   page.on('request',r=>{if(r.url()!==file&&!r.url().startsWith('data:'))errors.push(r.url().slice(0,120))});
   await page.goto(file,{waitUntil:'load'});
-  await page.waitForSelector('#hud',{timeout:60000});
+  await enterGame(page,60000);
   await page.evaluate(()=>{
    renderer.setAnimationLoop(null);
    // These helpers leave geometry, collisions, the blast() implementation and
@@ -105,7 +106,7 @@ const data={},errors=[];
    return {gone:isGone(poleTile),...d.count()}
   });
   data.flagAfter=await shot('entrance-fixture');
-  for(const [b,type] of [[4,'c4'],[2,'nuke']]){
+  for(const [b,type] of [[4,'c4'],[2,'missile']]){
    await shot('bridge-'+b+'-before');
    data[b]=await page.evaluate(({b,type})=>{
     const d=damageTest,p=spanPoint(b,.5);
@@ -144,7 +145,7 @@ const data={},errors=[];
   // in a stationary vehicle at the instant its supporting deck disappears.
   data.vehicles=await page.evaluate(()=>{
    const d=damageTest;
-   return [[2,'c4','tank'],[4,'nuke','ifv']].map(([b,type,car])=>{
+   return [[2,'c4','tank'],[4,'missile','ifv']].map(([b,type,car])=>{
     clearPlay();
     const p=spanPoint(b,.5),end=spanPoint(b,1);
     // Reset now retains the current vehicle. Use the normal map transfer

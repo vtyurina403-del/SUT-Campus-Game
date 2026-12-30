@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // The packed game must agree across rendering, ground contact and ray picking.
 // Run with Playwright available to Node: node test/craters.cjs
 const {chromium}=require('playwright');
@@ -17,7 +18,7 @@ const report={weapons:{},errors:[]};
   page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text().slice(0,280))});
   page.on('request',r=>{if(r.url()!==file&&!r.url().startsWith('data:'))report.errors.push(r.url().slice(0,150))});
   await page.goto(file,{waitUntil:'load'});
-  await page.waitForSelector('#hud',{timeout:60000});
+  await enterGame(page,60000);
   await page.evaluate(()=>{
    renderer.setAnimationLoop(null);
    const down=new V(0,0,-1),forward=new V(-1,2,0).normalize();

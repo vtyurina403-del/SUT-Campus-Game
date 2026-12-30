@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // node test/map.cjs [packed HTML] [evidence directory]
 // Real inputs only. Read world state to verify the destination and input lock.
 const {chromium}=require('playwright');
@@ -31,7 +32,7 @@ async function load(browser,touch=false){
  page.on('response',r=>{if(r.status()>=400)report.errors.push(r.status()+' '+r.url().slice(0,160))});
  page.setDefaultTimeout(12000);
  await page.goto(pathToFileURL(file).href);
- await page.waitForSelector('#hud',{timeout:60000});
+ await enterGame(page,60000);
  assert.deepEqual(await page.evaluate(()=>[atlas.width,atlas.height,coarse]),[3180,3320,touch]);
  return page
 }

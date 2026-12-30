@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // Fresh offline profile with real touch events, including held controls.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -18,7 +19,7 @@ const report={errors:[],runs:[]};
    p.on('requestfailed',r=>report.errors.push(r.failure()?.errorText));
    p.setDefaultTimeout(4500);
    await p.goto(pathToFileURL(file).href,{timeout:30000});
-   await p.waitForSelector('#hud',{timeout:50000});
+   await enterGame(p,50000);
    const c=await p.context().newCDPSession(p);
    const tap=id=>p.tap('#'+id);
    const wait=f=>p.waitForFunction(f);
@@ -48,7 +49,9 @@ const report={errors:[],runs:[]};
    await tap('dial');await wait(()=>phone);await snap('phone');
    await tap('connect');await wait(()=>!!calling);await wait(()=>!calling);
    assert.equal(await p.evaluate(()=>charges.length),0);
-   await tap('restart');await wait(()=>marks.length===0);
+   await tap('restart');
+   if(await p.isVisible('#confirmAction'))await tap('confirmAction');
+   await wait(()=>marks.length===0);
    await tap('rpg');
    const before=await p.evaluate(()=>player.toArray());
    await touch('touchStart',await point('joystick',.14));
@@ -76,6 +79,31 @@ const report={errors:[],runs:[]};
    await tap('resume');await wait(()=>!paused);
    await tap('openMap');await p.waitForSelector('#campusMap');await snap('map');
    await tap('atlasExit');await wait(()=>!paused);
+   // Check before the next paint, including when the player switches back.
+   assert(await p.evaluate(()=>{
+    for(let i=0;i<3;i++){
+     ui.tank.click();
+     if(!onWheels()||!ui.joystick.hidden||ui.drivePad.hidden)return false;
+     ui.rpg.click();
+     if(!onFoot()||ui.joystick.hidden||!ui.drivePad.hidden)return false
+    }
+    return true
+   }));
+   if(width===640){
+    // Positions reached just after a jump near the entrance lamp.
+    const blocked=await p.evaluate(()=>{
+     renderer.setAnimationLoop(null);
+     return [4.66,4.68,5.91,5.931314,7.08].filter(d=>{
+      armor.reset();mode='rpg';home();
+      player.addScaledVector(F(yaw),d);player.z=height(player.x,player.y);
+      choose('tank');
+      if(!armor.active)return true;
+      for(let i=0;i<7;i++)armor.step(1/30,0,1,yaw,pitch);
+      return armor.active.speed<=1
+     })
+    });
+    assert.deepEqual(blocked,[],'tank spawned too close to the lamp to move')
+   }
    await p.close();console.log(JSON.stringify(run))
   }
   assert.deepEqual(report.errors,[]);for(const r of report.runs)assert.deepEqual(r.blocked,[])

@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -91,6 +92,7 @@ internal static class Launcher
 internal sealed class GameWindow : Form
 {
     private readonly WebView2 view = new WebView2();
+    private readonly TaskCompletionSource<bool> testExit = new TaskCompletionSource<bool>();
     protected override bool ShowWithoutActivation { get { return Launcher.Testing; } }
 
     internal GameWindow()
@@ -142,6 +144,24 @@ internal sealed class GameWindow : Form
             settings.IsStatusBarEnabled = false;
             settings.IsZoomControlEnabled = false;
             settings.AreDevToolsEnabled = false;
+            string gameUrl = new Uri(Launcher.Game).AbsoluteUri + "?desktop=1";
+            var windowMode = WindowState;
+            core.ContainsFullScreenElementChanged += (s, args) => {
+                if (Launcher.Testing || IsDisposed || Disposing || core.Source != gameUrl) return;
+                bool full = core.ContainsFullScreenElement;
+                if (full) windowMode = WindowState;
+                WindowState = FormWindowState.Normal;
+                FormBorderStyle = full ? FormBorderStyle.None : FormBorderStyle.Sizable;
+                WindowState = full ? FormWindowState.Maximized : windowMode;
+            };
+            core.WebMessageReceived += (s, request) => {
+                // Accept only the exact top-level local page and its single exit command.
+                if (request.Source != gameUrl || core.Source != gameUrl ||
+                    request.WebMessageAsJson != "\"sut:exit\"" || IsDisposed || Disposing) return;
+                if (Launcher.Testing) { testExit.TrySetResult(true); return; }
+                // Leave the WebView2 callback before disposing its controls.
+                BeginInvoke(new Action(Close));
+            };
             core.NewWindowRequested += (s, request) => {
                 request.Handled = true;
                 OpenLink(request.Uri, request.IsUserInitiated);
@@ -159,7 +179,7 @@ internal sealed class GameWindow : Form
                     !String.Equals(target.LocalPath, Launcher.Game, StringComparison.OrdinalIgnoreCase);
             };
             core.NavigationCompleted += Loaded;
-            core.Navigate(new Uri(Launcher.Game).AbsoluteUri + "?desktop=1");
+            core.Navigate(gameUrl);
         }
         catch (Exception error) { Stop(error); }
     }
@@ -186,6 +206,10 @@ internal sealed class GameWindow : Form
             view.CoreWebView2.NavigationCompleted -= Loaded;
             if (!Launcher.Testing) { view.Focus(); return; }
             await FlightCheck.Run(view.CoreWebView2);
+            await view.CoreWebView2.ExecuteScriptAsync("ui.confirmAction.click()");
+            if (await Task.WhenAny(testExit.Task, Task.Delay(4000)) != testExit.Task)
+                throw new Exception("Exit command did not reach the native game window.");
+            FlightCheck.Log("Exit confirmed by WebView2. PASS");
             Launcher.Result = 0;
             Close();
         }

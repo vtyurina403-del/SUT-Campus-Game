@@ -11,7 +11,7 @@ def b64(blob):
 def tag(name,blob):
     return f'<script type="application/octet-stream" id="{name}">{b64(blob)}</script>'
 def make():
-    html=read(src/'index.html').replace('AUTHOR_PORTRAIT','data:image/jpeg;base64,'+b64((data/'author.jpg').read_bytes())).replace('/* style */',read(src/'style.css')+read(src/'atlas.css')+read(src/'journal.css')+read(src/'touch.css')).replace('<!-- packed -->',read(src/'atlas.html')+'<!-- packed -->')
+    html=read(src/'index.html').replace('AUTHOR_PORTRAIT','data:image/jpeg;base64,'+b64((data/'author.jpg').read_bytes())).replace('/* style */',read(src/'style.css')+read(src/'atlas.css')+read(src/'journal.css')+read(src/'touch.css')+read(src/'front.css')+read(src/'run.css')+read(src/'run-ad.css')+read(src/'penalty.css')).replace('<!-- packed -->',read(src/'atlas.html')+read(src/'front.html')+'<!-- packed -->')
     # Stills from the author's CampusDusk render, included for offline play.
     album=[('library','翔源湖 · 图书馆'),('clock','教学楼 · 钟楼'),('avenue','东门 · 林荫道'),('lake','翔源湖 · 晚霞'),('east','东门 · 正门广场')]
     frames=''.join('<img alt="'+caption+'" src="data:image/jpeg;base64,'+b64((data/f'journal-{key}.jpg').read_bytes())+'"'+(' hidden' if i else '')+'>' for i,(key,caption) in enumerate(album))
@@ -29,12 +29,14 @@ def make():
     sfx={}
     replacements={'afterclass':'theme','thump':'cannon','rumble':'blast','phonecall':'dial'}
     for f in sorted((root/'sfx').glob('*')):
-        if f.stem in replacements.values():continue
+        if f.stem in replacements.values() or f.stem=='click':continue  # generated in play.js
         mime={'.mp3':'mpeg','.wav':'wav','.ogg':'ogg','.m4a':'mp4'}.get(f.suffix)
         if mime:
             sfx[replacements.get(f.stem,f.stem)]='data:audio/'+mime+';base64,'+b64(f.read_bytes())
     chunks.append('<script>const audioFiles='+json.dumps(sfx)+';</script>')
-    for module in ('scene','outskirts','damage','rigid','cores','scars','signs','props','letter','hydro','toys','fx','armor','life','story','salvo-model','salvo','shelter','play','atlas','capsule','touch','ui'):
+    thumbs={k:'data:image/webp;base64,'+b64((data/f'run-{k}.webp').read_bytes()) for k in ('foot','bike','ebike')}
+    chunks.append('<script>const runThumbs='+json.dumps(thumbs)+'</script>')
+    for module in ('scene','outskirts','damage','rigid','cores','scars','signs','props','letter','hydro','toys','fx','armor','life','treasure','story','salvo-model','salvo','shelter','piano-sound','piano-model','piano-fx','wallet','piano','atomic','play','run-motion','course','cycles','run-watch','run-ad','papers','football-art','penalty','activities','run','atlas','capsule','touch','front','ui'):
         chunks.append('<script>\n'+read(src/(module+'.js'))+'\n</script>')
     path=root/'又见沈工大.html'
     path.write_text(html.replace('<!-- packed -->','\n'.join(chunks)),encoding='utf-8',newline='\n')

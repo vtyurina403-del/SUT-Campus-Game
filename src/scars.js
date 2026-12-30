@@ -73,11 +73,13 @@ const scars=(()=>{
  }
  function intersect(ray,hits){
   for(const m of tiles.values()){
-   if(ray.ray.intersectsSphere(m.geometry.boundingSphere))m.raycast(ray,hits)
+   const sphere=m.geometry.boundingSphere;
+   if(ray.ray.origin.distanceToSquared(sphere.center)>(ray.far+sphere.radius)**2)continue;
+   if(ray.ray.intersectsSphere(sphere))m.raycast(ray,hits)
   }
  }
  function land(x,y){
-  return outskirts.contains(x,y,1)&&!bridgeAt(x,y)&&outskirts.kind(x,y)!==2&&!cores.supported(x,y)&&!props.supported(x,y)
+  return outskirts.contains(x,y,1)&&!deckSurfaceAt(x,y)&&outskirts.kind(x,y)!==2&&!cores.supported(x,y)&&!props.supported(x,y)
  }
  function hash(k){
   k=Math.imul(k^(k>>>16),0x45d9f3b);k=Math.imul(k^(k>>>16),0x45d9f3b);
@@ -182,7 +184,9 @@ const scars=(()=>{
   for(let b=(top-1)>>5;b<=bottom>>5;b++)for(let a=(left-1)>>5;a<=right>>5;a++)rebuild(a,b);
   debris.resettle(x,y,ext);
   // Previously scattered stones follow the new floor when pits overlap.
-  for(const batch of clods.values()){
+  for(let v=Math.floor((-y-ext)/72);v<=Math.floor((-y+ext)/72);v++)
+  for(let u=Math.floor((x-ext)/72);u<=Math.floor((x+ext)/72);u++){
+   const batch=clods.get(u+32*v);if(!batch)continue;
    const a=batch.instanceMatrix.array;
    for(let k=0;k<batch.count*16;k+=16){
     const px=a[k+12],py=a[k+13];
@@ -214,11 +218,11 @@ const scars=(()=>{
   if(!land(x,y)||pos.z>baseHeight(x,y)+radius*.75+1)return;
   const z=baseHeight(x,y);
   const factor=clamp(1-max(0,pos.z-z-1)/(radius*1.9),.5,1);
-  const r=({c4:5.4,tank:3.55,salvo:3.8,ifv:1.25,rpg:2.55,nuke:14,missile:4.6})[type]*factor;
+  const r=({c4:5.4,tank:3.55,salvo:3.8,ifv:1.25,rpg:2.55,nuke:14,atom:20,missile:4.6,piano:8,encore:4.5})[type]*factor;
   const depth=min(10.5,r*.357);
   count++;
   carve(x,y,r,depth);
-  const n=type==='nuke'?385:type==='ifv'?24:type==='c4'?115:62;
+  const n=type==='nuke'||type==='atom'?385:type==='ifv'?24:type==='c4'?115:62;
   let seed=Math.floor(x*8381-y*5033);
   const jitter=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
   for(let i=0;i<n;i++){

@@ -189,7 +189,7 @@ const props=(()=>{
   if(abs(pos.x-647.6)>10||abs(pos.y+442)>10)return 0;
   // A direct hit sends cracks through neighbouring stone. A nearby miss
   // only chips the exposed surface and cannot cause a full-strength break.
-  const power={ifv:5,rpg:8,tank:12,salvo:10,c4:16,missile:14,nuke:35}[type]||5;
+  const power={ifv:5,rpg:8,tank:12,salvo:10,c4:16,missile:14,nuke:35,atom:35,piano:24,encore:10}[type]||5;
   const range=power>=30?5.9:.47+power*.076;
   let best=Infinity;
   const nearest=new V(),tri=new T.Triangle(),local=new V();
@@ -219,7 +219,7 @@ const props=(()=>{
   // Crumble the last weak footing into persistent rubble. Do not require
   // the player to aim at a hidden shard below the terrain.
   if(anchored.size<boulder.length*.30||![...anchored].some(a=>a.box.max.z>.57))anchored.clear();
-  fallen[stoneId*4]=.00001;
+  fallen[stoneId*4]=.00001;dirtyCells(wreckMap,stoneId);
   for(const a of boulder){
    if(!a.loose&&!anchored.has(a)){a.loose=true;hits.push(a)}
    if(!a.loose&&!pieces.has(a.mesh)){scene.add(a.mesh);pieces.add(a.mesh)}
@@ -297,7 +297,7 @@ const props=(()=>{
     if(!s.post&&b-u-width>.83)keep.push([u+width,b])
    }
    if(!cut)continue;
-   fallen[s.id*4]=.00001;count++;s.ranges=keep;buildRail(s);
+   fallen[s.id*4]=.00001;dirtyCells(wreckMap,s.id);count++;s.ranges=keep;buildRail(s);
    const t=s.post?0:clamp(u,-s.w,s.w),origin=new V(s.x+t*s.a,s.y+t*s.b,s.z+1.19);
    if(!s.post)rigid.burst(origin,normal,new T.Color(0x393f44),'rail');
    rigid.burst(origin,normal,new T.Color(0xad533d),'brick')

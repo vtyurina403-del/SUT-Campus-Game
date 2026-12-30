@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const root=path.join(__dirname,'..'),dir=path.join(root,'checks','shelter');
 fs.mkdirSync(dir,{recursive:true});
@@ -10,7 +11,7 @@ fs.mkdirSync(dir,{recursive:true});
  p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,350))});
  try{
   await p.goto(require('node:url').pathToFileURL(path.join(root,'又见沈工大.html')).href);
-  await p.waitForSelector('#hud',{timeout:45000});
+  await enterGame(p,45000);
   const snap=async name=>p.screenshot({path:path.join(dir,name+'.jpg'),quality:90});
   const step=t=>p.evaluate(t=>window.run(t),t);
   const key=k=>p.keyboard.press(k);

@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // Real multi-touch inputs on the packaged offline page. No game state setters.
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -23,7 +24,7 @@ const out=path.join(root,'checks','thumbs');fs.mkdirSync(out,{recursive:true});
   return {x:box.x+box.width/2,y:box.y+box.height/2,id}
  }
  async function open(){
-  await p.goto(pathToFileURL(file).href,{timeout:40000});await p.waitForSelector('#hud',{timeout:50000})
+  await p.goto(pathToFileURL(file).href,{timeout:40000});await enterGame(p,50000)
  }
  await open();
  await tap('avatar');await snap('switch');

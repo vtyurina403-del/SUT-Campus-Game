@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const file=pathToFileURL(process.env.BURST_HTML||path.join(__dirname,'../爆米猫·校园大爆破.html')).href;
@@ -11,7 +12,7 @@ const data={errors:[],viewport:{width:1152,height:648}};
   const page=await browser.newPage({offline:true,viewport:data.viewport});
   page.on('pageerror',e=>{data.errors.push(e.message.slice(0,450));console.log(e)});
   page.on('console',m=>{if(m.type()==='error'){data.errors.push(m.text().slice(0,450));console.log(m.text().slice(0,300))}});
-  await page.goto(file);await page.waitForSelector('#hud',{timeout:60000});
+  await page.goto(file);await enterGame(page,60000);
   await page.evaluate(()=>{
    renderer.setAnimationLoop(null);
    const step=t=>{

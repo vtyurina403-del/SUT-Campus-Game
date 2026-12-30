@@ -30,32 +30,139 @@ const keys=new Set(),held=k=>Number(keys.has(k));
 const rockets=[],charges=[],completed=new Set(),marks=[];
 const sound=(()=>{
  const pool={},voices=new Set();
- let muted=false,engine;
+ let muted=false,engine,fxVolume=1,bgmVolume=1;
  for(const name in audioFiles){pool[name]=new Audio(audioFiles[name]);pool[name].preload='auto'}
+ // Menu feedback stays audible while the simulation and its voices are paused.
+ // Keep both short samples resident, including on offline Android WebViews.
+ let context,bus,press,warningSource;
+ const samples={};
+ const hz=24000;
+ function sample(warning){
+  const data=new Float32Array(hz*(warning?.36:.052));
+  let seed=817;
+  for(let i=0;i<data.length;i++){
+   const t=i/hz;
+   if(warning){
+    const second=t>=.17,u=second?t-.17:t;
+    const phase=2*Math.PI*u*(second?1160:890);
+    const env=Math.min(1,u/.006,Math.max(0,(.14-u)/.055));
+    data[i]=env*(.52*Math.sin(phase)+.1*Math.sin(phase*2.03))
+   }else{
+    // A short key impact and a damped body, with no pitch sweep.
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+    const phase=2*Math.PI*t;
+    const attack=(seed/2147483648-1)*.31+.22*Math.sin(phase*2140);
+    data[i]=Math.min(1,t/.00065,(.052-t)/.005)*(
+     attack*Math.exp(-420*t)+.31*Math.sin(phase*970)*Math.exp(-185*t)+
+     .38*Math.sin(phase*370)*Math.exp(-120*t))
+   }
+  }
+  return data
+ }
+ // Browsers without Web Audio use the same two samples as mono PCM.
+ function fallback(warning,rate,gain){
+  if(!samples[warning]){
+   const data=sample(warning),size=data.length*2,bytes=new Uint8Array(44+size);
+   const view=new DataView(bytes.buffer);
+   bytes.set(new TextEncoder().encode('RIFF    WAVEfmt '));
+   bytes.set([16,0,0,0,1,0,1,0],16);
+   bytes.set([2,0,16,0,100,97,116,97],32);
+   for(const [offset,value] of [[4,size+36],[24,hz],[28,hz*2],[40,size]])view.setUint32(offset,value,true);
+   data.forEach((v,i)=>view.setInt16(44+i*2,v*32767,true));
+   samples[warning]=new Audio('data:audio/wav;base64,'+btoa(String.fromCharCode(...bytes)))
+  }
+  const a=voice(samples[warning],gain,rate);
+  return {stop(){a.pause();voices.delete(a)}}
+ }
+ function cue(warning=false,rate=1,gain=1){
+  if(muted||!fxVolume)return;
+  if(context===null)return fallback(warning,rate,gain);
+  if(!context){
+   try{
+    context=new AudioContext({latencyHint:'interactive'});
+    bus=context.createGain();bus.gain.value=fxVolume;bus.connect(context.destination)
+   }catch{context=null;return fallback(warning,rate,gain)}
+  }
+  if(context.state==='suspended')context.resume().catch(()=>{});
+  const source=context.createBufferSource();
+  if(!samples[warning]){
+   const data=sample(warning);
+   samples[warning]=context.createBuffer(1,data.length,hz);
+   samples[warning].copyToChannel(data,0)
+  }
+  source.buffer=samples[warning];
+  source.playbackRate.value=rate;
+  if(gain===1)source.connect(bus);
+  else{
+   const level=context.createGain();level.gain.value=gain;source.connect(level);level.connect(bus)
+  }
+  source.start();
+  return source
+ }
+ function correct(on=true){
+  warningSource?.stop();warningSource=null;
+  if(on&&!paused)warningSource=cue(true)
+ }
+ // Press-and-hold controls capture their pointers and may never dispatch a click.
+ // Other controls commit on click, after their handler (including mute / resume).
+ const heldUI='#fire,#scope,#rise,#lower,#drivePad,#runSprint';
+ for(const kind of ['pointerdown','click']){
+  addEventListener(kind,e=>{
+   if(!e.isTrusted||e.button!==0)return;
+   const el=e.target.closest?.('button,a[href],summary,input:not([type=checkbox]),textarea,#radar,#drivePad');
+   if(!el||el.matches(':disabled,[aria-disabled=true]'))return;
+   if((kind==='pointerdown')!==!!el.closest(heldUI))return;
+   press={event:e,rate:1}
+  },true);
+  addEventListener(kind,e=>{
+   if(press?.event!==e)return;
+   const rate=press.rate;press=null;cue(false,rate)
+  })
+ }
+ addEventListener('change',e=>{
+  if(e.isTrusted&&e.target.matches?.('select,input[type=checkbox]'))cue()
+ });
  function play(name,gain=1,rate=1){
-  if(muted||!pool[name])return;
+  // Some actions already request a click. Preserve their pitch and emit it once.
+  if(name==='click'&&press?.event.eventPhase){press.rate=rate;return}
+  if(name==='click')return cue(false,rate,gain);
+  if(muted||!fxVolume||!pool[name])return;
+  voice(pool[name],gain,rate)
+ }
+ function voice(clip,gain,rate){
   if(voices.size>=12){const first=voices.values().next().value;first.pause();voices.delete(first)}
-  const a=pool[name].cloneNode();a.volume=gain;a.playbackRate=rate;a.preservesPitch=false;voices.add(a);
+  const a=clip.cloneNode();a.volume=gain*fxVolume;a.playbackRate=rate;a.preservesPitch=false;voices.add(a);
   a.onended=()=>voices.delete(a);
-  a.play().catch(()=>voices.delete(a))
+  a.play().catch(()=>voices.delete(a));return a
  }
  function hum(on,level,rate=1){
   if(!pool.plane)return;
-  engine??=pool.plane;engine.loop=true;engine.volume=level;engine.preservesPitch=false;
+  engine??=pool.plane;engine.loop=true;engine.volume=level*fxVolume;engine.preservesPitch=false;
   if(abs(engine.playbackRate-rate)>.025)engine.playbackRate=rate;
-  if(muted||!on){if(!engine.paused)engine.pause()}
+  if(muted||!fxVolume||!on){if(!engine.paused)engine.pause()}
   else if(engine.paused)engine.play().catch(()=>{})
  }
  let music=true;
  try{music=localStorage.getItem('burst.music')!=='off'}catch{}
  function sync(){
   const a=pool.theme;if(!a)return;
-  a.loop=true;a.volume=calling?.085:.19;
-  if(muted||paused||!music){a.pause();return}
+  a.loop=true;a.volume=(calling?.085:.19)*bgmVolume;
+  if(muted||paused||!music||!bgmVolume){a.pause();return}
   if(a.paused)a.play().catch(()=>{})
  }
- function stop(){for(const a of voices)a.pause();voices.clear();hum(false,0);pool.theme?.pause()}
- return {play,hum,stop,sync,get music(){return music},toggleMusic(){music=!music;try{localStorage.setItem('burst.music',music?'on':'off')}catch{}sync()},toggle(){muted=!muted;if(muted)stop();else sync()},get muted(){return muted}}
+ function stop(){correct(false);for(const a of voices)a.pause();voices.clear();hum(false,0);pool.theme?.pause()}
+ function levels(fx,bgm){
+  fxVolume=fx;bgmVolume=bgm;
+  if(bus)bus.gain.value=muted?0:fxVolume;
+  if(!fxVolume)correct(false);
+  sync()
+ }
+ function toggle(){
+  muted=!muted;
+  if(bus)bus.gain.value=muted?0:fxVolume;
+  if(muted)stop();else sync()
+ }
+ return {play,hum,stop,sync,levels,correct,toggle,get music(){return music},toggleMusic(){music=!music;try{localStorage.setItem('burst.music',music?'on':'off')}catch{}sync()},get muted(){return muted}}
 })();
 let now=0,paused=false,mode='rpg',night=0,score=0,combo=0,streakUntil=0;
 let hero,plane,shade,fx,grounded=true,yaw=azimuth,pitch=.067,arm=6.15,camLift=0;
@@ -89,8 +196,16 @@ const inAir=()=>mode==='plane';
 const busy=()=>!!calling;
 const MAX_PINS=12,RELOAD=.64;
 let airMode='missile';
-const airborne=[],loadTime={nuke:2.45,missile:.34},nextAir={nuke:0,missile:0};
+const payloads=['missile','nuke','piano','atom'];
+const airInterval=.34;
+const airLoaded=()=>airReady-now<=1e-8;
+const rapidAir=()=>airMode==='missile'||airMode==='nuke';
+const airborne=[],loadTime={nuke:airInterval,missile:airInterval,piano:1.75,atom:2},nextAir={nuke:0,missile:0,piano:0,atom:0};
 try{best=Math.max(Number(localStorage.getItem('burst.best.v1'))||0,0)}catch{}
+function recordBest(){
+ if(wallet.developer||score<=best)return;
+ best=score;try{localStorage.setItem('burst.best.v1',String(score))}catch{}
+}
 function home(){
  player.copy(HOME);player.z=height(player.x,player.y);
  velocity.set(0,0,0);grounded=true;yaw=azimuth;pitch=.067;camLift=player.z;arm=6.15;lastYaw=yaw;
@@ -110,7 +225,8 @@ function clearPlay(){
  sound.stop();releaseInput();battery.reset();fx.clear();restoreWorld();scars.clear();hydro.reset();quest.reset();
  rockets.forEach(a=>scene.remove(a.mesh));charges.forEach(a=>scene.remove(a.mesh));
  for(const d of airborne)scene.remove(d.mesh);
- airborne.length=0;nextAir.missile=nextAir.nuke=0;
+ airborne.length=0;for(const type of payloads)nextAir[type]=0;
+ pianos.reset();atomic.reset();
  marks.length=rockets.length=charges.length=0;
  signs.reset();armor.reset();life.reset();plant=calling=drop=null;phone=false;score=combo=shake=flash=kick=readyAt=airReady=streakUntil=0;
  completed.clear();clean=false;velocity.set(0,0,0);grounded=true;
@@ -153,6 +269,7 @@ function relocate(p){
  fireHeld=aimHeld=false;drag=null;readyAt=now
 }
 function warp(x,y){
+ if(campusRun.active||papers.active)return false;
  if(calling||!Number.isFinite(x+y))return false;
  const p=safeFloor(x,y);if(!p)return false;
  relocate(p);releaseInput();renderGame(0);paintUI();
@@ -161,6 +278,8 @@ function warp(x,y){
 }
 function choose(next,parked=false){
  if(paused||calling)return;
+ if(papers.active&&next==='plane'){announce('请先完成送报或在赚金币页结束接单');return}
+ if(campusRun.active&&(next==='plane'||next==='c4')){announce('校园跑中 · 先在赚金币页结束本次跑步');return}
 
  cancelPlant();phone=false;fireHeld=aimHeld=false;
  if(next===mode)return;
@@ -174,7 +293,7 @@ function choose(next,parked=false){
   relocate(p)
  }
  if(next==='salvo'||next==='tank'||next==='ifv'){
-  if(!armor.enter(next,player,yaw,parked)){announce('附近空间不足，请换一处空地');return}
+  if(!armor.enter(next,player,yaw,parked)){thumbs.update();announce('附近空间不足，请换一处空地');return}
   yaw=armor.active.yaw;pitch=next==='salvo'?-.135:next==='tank'?-.06:.02;velocity.set(0,0,0)
  }else if(next==='plane'){
   heading=yaw;throttle=39;bank=climb=maneuver=jetTurns=planeLook=0;
@@ -185,10 +304,13 @@ function choose(next,parked=false){
   sound.hum(true,.27)
  }
  sound.play('click',.58);zoom=aimTurn=0;readyAt=now;gunPitch=pitch;
- mode=next;drag=null;toastUntil=0;carBoom=camRatio=1;lookUntil=0
+ mode=next;campusRun.changed();drag=null;toastUntil=0;carBoom=camRatio=1;lookUntil=0;
+ // A second finger may press a direction before the next animation frame.
+ thumbs.update()
 }
 function interact(){
  if(paused||calling||plant)return;
+ if(campusRun.active){campusRun.swap();return}
  if(phone){dial();return}
  if(!onFoot()){choose('rpg');return}
  const near=armor.nearby(player);
@@ -205,6 +327,7 @@ function interact(){
  announce('靠近动物、载具或已安装的装置按 F 互动',2)
 }
 function jump(){
+ if(campusRun.ride)return;
  if(!paused&&!busy()&&onFoot()&&grounded&&!phone){
   cancelPlant();grounded=false;
   const forward=held('KeyW')-held('KeyS')+joyY,side=held('KeyD')-held('KeyA')+joyX;
@@ -222,6 +345,7 @@ function walkable(x,y,z,feet){
 }
 function rescuePlayer(){
  if(paused||busy()||inAir())return;
+ campusRun.skip();
  if(onWheels()){
   announce(armor.rescue()?'已把载具移到附近空地':'请尝试倒车离开');return
  }
@@ -273,9 +397,17 @@ function drive(dt){
   return
  }
  yaw+=look*dt*1.84;pitch=clamp(pitch+tilt*dt*1.06,-.83,.84);
- const sprint=held('ShiftLeft')||held('ShiftRight')||(coarse&&hypot(joyX,joyY)>.92);
- const speed=(sprint?13:6.7)*(1-.55*zoom)/max(1,hypot(gas,side));
- const dx=(sin(yaw)*gas+cos(yaw)*side)*speed,dy=(cos(yaw)*gas-sin(yaw)*side)*speed;
+ // Full stick is a sustainable jog. Sprinting is deliberate in a timed run.
+ const sprint=held('ShiftLeft')||held('ShiftRight')||(campusRun.active?held('RunSprint'):coarse&&hypot(joyX,joyY)>.92);
+ const top=campusRun.active?(sprint?runWatch.sprint:runWatch.jog):(sprint?13:6.7);
+ const speed=top*(1-.55*zoom)/max(1,hypot(gas,side));
+ let dx,dy;
+ if(campusRun.ride){
+  const v=campusRun.steer(dt,side,gas,look);
+  dx=sin(campusRun.heading)*v;dy=cos(campusRun.heading)*v
+ }else{
+  dx=(sin(yaw)*gas+cos(yaw)*side)*speed;dy=(cos(yaw)*gas-sin(yaw)*side)*speed
+ }
  velocity.x=decay(velocity.x,dx,grounded?13:6,dt);velocity.y=decay(velocity.y,dy,grounded?13:6,dt);
  const nx=player.x+velocity.x*dt,ny=player.y+velocity.y*dt,z=height(player.x,player.y);
  const steps=max(1,Math.ceil(hypot(nx-player.x,ny-player.y)/.17)),sx=(nx-player.x)/steps,sy=(ny-player.y)/steps;
@@ -403,11 +535,13 @@ function impact(hit,dir,type){
  const tint=attr&&hit.face?new T.Color().fromBufferAttribute(attr,hit.face.a):null;
  const n=hit.face?hit.face.normal.clone().transformDirection(hit.object.matrixWorld):dir.clone().negate();
  if(n.dot(dir)>0)n.negate();
- blast(hit.point,type,n,tint,faceSite(hit))
+ blast(hit.point,type,n,tint,faceSite(hit));
+ return n
 }
-function switchPayload(){
+function switchPayload(requested){
  if(!inAir()||paused)return;
- airMode=airMode==='missile'?'nuke':'missile';airReady=nextAir[airMode];
+ airMode=payloads.includes(requested)?requested:payloads[(payloads.indexOf(airMode)+1)%payloads.length];
+ airReady=nextAir[airMode];
  sound.play('click',.48);fireHeld=false
 }
 function lead(){return jet.z*clamp(.51+planeLook,.32,.76)}
@@ -418,45 +552,71 @@ function targetBelow(){
  dropPoint.z=h?h.point.z:height(dropPoint.x,dropPoint.y)
 }
 function launchBomb(){
- const type=airMode,heavy=type==='nuke',mesh=heavy?Toys.bomb():Toys.rocket();
+ if(airMode==='piano'){
+  targetBelow();pianos.release(dropPoint,heading,true);return
+ }
+ const type=airMode,atom=type==='atom',heavy=type==='nuke'||atom;
+ if(atom){
+  wallet.refresh();
+  if(!wallet.atom){front.offerAtom();return}
+ }
  targetBelow();
- const end=dropPoint.clone(),origin=plane.release(type);
- mesh.position.copy(origin);mesh.scale.setScalar(heavy?2.6:2.05);
+ if(atom&&!outskirts.contains(dropPoint.x,dropPoint.y,1)){announce('落点超出地图，请先转向');return}
+ const end=dropPoint.clone(),origin=plane.release(atom?'nuke':type);
+ const mesh=heavy?Toys.bomb():Toys.rocket();
+ mesh.position.copy(origin);mesh.scale.setScalar(atom?3.95:heavy?2.6:2.05);
  const duration=heavy?.93:.47;
  const shot={start:now,mesh,origin,end,heading,duration,type};
  airborne.push(shot);if(heavy)drop=shot;
+ if(atom)atomic.launch();
+ // Standard rounds have a firing cadence, not a separate reload cycle.
  nextAir[type]=airReady=now+loadTime[type];
  scene.add(mesh);sound.play(heavy?'click':'rocket',heavy?.66:.45,heavy?.95:1.35)
 }
-function tickAir(){
+function tickAir(dt){
  for(let j=airborne.length-1;j>=0;j--){
   const d=airborne[j],t=clamp((now-d.start)/d.duration,0,1),p=d.mesh.position;
+  if(d.type==='piano'){
+   if(pianos.tick(d,t,dt)){airborne.splice(j,1);scene.remove(d.mesh)}
+   continue
+  }
   const q=d.origin.clone().lerp(d.end,t);
-  if(d.type==='nuke')q.z=mix(d.origin.z,d.end.z,t*t);
+  const heavy=d.type==='nuke'||d.type==='atom';
+  if(heavy)q.z=mix(d.origin.z,d.end.z,t*t);
   const dir=q.clone().sub(p),step=dir.length();
-  if(step<1e-6)continue;
+  if(step<1e-6&&t<1)continue;
   dir.normalize();
   const hit=quest.pick(p,dir,step+.04,.001);
   d.mesh.quaternion.setFromUnitVectors(Y,dir);p.copy(hit?.point||q);
-  fx.trail(p,d.type==='nuke'?'nuke':'salvo');
+  fx.trail(p,heavy?'nuke':'salvo');
   if(t>=1||hit){
    airborne.splice(j,1);scene.remove(d.mesh);if(drop===d)drop=null;
    if(hit)impact(hit,dir,d.type);
-   else if(outskirts.contains(q.x,q.y,1)&&abs(q.z-height(q.x,q.y))<.5)blast(q,d.type)
+   else if(outskirts.contains(q.x,q.y,1)){
+    const ground=height(q.x,q.y);
+    if(abs(q.z-ground)<.5)blast(q,d.type);
+    else if(d.type==='atom')blast(q.setZ(ground),d.type)
+   }
   }
  }
 }
 function action(){
- if(paused||busy())return;
+ if(paused||busy()||campusRun.active)return;
  if(mode==='salvo'){battery.fire();return}
  if(phone){dial();return}
- if(inAir()){if(now>=airReady)launchBomb();return}
+ if(inAir()){
+  if(airLoaded())launchBomb();
+  else if(airMode==='piano')pianos.playBeat();
+  return
+ }
  if(now<readyAt)return;
  if(mode==='c4')startPlant();else launch()
 }
 function blast(pos,type,normal=Z,surface,host){
- const nuke=type==='nuke',isC4=type==='c4';
- const radius=nuke?19:type==='missile'?8:isC4?9:type==='salvo'?6.8:type==='ifv'?2.4:type==='tank'?6.3:4.2;
+ const atom=type==='atom',nuke=type==='nuke'||atom,isC4=type==='c4';
+ const echo=type==='encore',piano=type==='piano'||echo;
+ const radius=atom?34:nuke?19:echo?9.8:piano?16:type==='missile'?8:isC4?9:type==='salvo'?6.8:type==='ifv'?2.4:type==='tank'?6.3:4.2;
+ if(atom)atomic.impact(pos);
  const {points,count,spans}=collapse(pos,radius,type,normal,surface,host);
  const water=(outskirts.kind(pos.x,pos.y)===2||downBridge(bridgeAt(pos.x,pos.y),pos.x,pos.y))&&
   min(abs(pos.z+.8),abs(pos.z+3.8))<.19;
@@ -468,21 +628,32 @@ function blast(pos,type,normal=Z,surface,host){
   if(!a.wall||fallen[cellAt(p.x,p.y)*4]){p.z=shelter.floor(p.x,p.y,p.z)+.022;a.wall=false;a.mesh.quaternion.identity()}
  }
  const goal=quest.hit(pos,radius,type);
- if(!spans&&bridgeAt(pos.x,pos.y)&&!isC4&&!nuke&&type!=='missile')announce('桥面仅受 C4 和空中攻击影响',2);
+ const deckHit=!spans&&markBridge(pos,type);
+ if(deckHit&&!echo&&now>=bridgeNoticeAt){
+  announce('桥面已留痕 · 可用 C4、对地导弹、钢琴或原子弹断桥',2.4);bridgeNoticeAt=now+10
+ }
  signs.blast(pos,radius,type);
- fx.blast(pos,nuke?108:type==='salvo'?10:radius*1.23,type);
- const stone=!water&&(host||spans||pos.z>baseHeight(pos.x,pos.y)+.54||outskirts.kind(pos.x,pos.y)===1);
- sound.play(nuke?'nuke':stone||isC4||type==='tank'||type==='salvo'||type==='missile'?'blast':'boom',
+ if(!piano){
+  // Keep the cloud below the flight path, even at lower cruising heights.
+  const cloud=atom?clamp((jet.z-pos.z)*.62,35,76):52;
+  fx.blast(pos,nuke?cloud:type==='salvo'?10:radius*1.23,atom?'nuke':type)
+ }
+ const stone=!water&&(host||spans||deckHit||pos.z>baseHeight(pos.x,pos.y)+.54||outskirts.kind(pos.x,pos.y)===1);
+ if(type==='piano'){
+  sound.play('boom',.48,.72);
+  sound.play('pianoCrash',.89,.94+Math.random()*.12)
+ }
+ else if(!echo)sound.play(nuke?'nuke':stone||isC4||type==='tank'||type==='salvo'||type==='missile'?'blast':'boom',
   nuke?.89:isC4?.74:type==='salvo'?.42:type==='ifv'?.21:.57,type==='ifv'?1.38:type==='tank'?.86:.89+.18*Math.random());
- if(stone)sound.play('concrete',type==='ifv'?.28:type==='salvo'?.36:.55,.78+Math.random()*.32);
- shake=max(shake,nuke?1.68:isC4?.22:type==='salvo'?.11:type==='ifv'?.026:.095);flash=max(flash,nuke?.12:isC4?.045:type==='salvo'?.012:type==='ifv'?0:.016);
- marks.push({x:pos.x,y:pos.y,radius});
+ if(stone)sound.play('concrete',piano?.2:type==='ifv'?.28:type==='salvo'?.36:.55,.78+Math.random()*.32);
+ shake=max(shake,nuke?1.68:echo?.12:piano?.36:isC4?.22:type==='salvo'?.11:type==='ifv'?.026:.095);flash=max(flash,nuke?.12:echo?.018:piano?.05:isC4?.045:type==='salvo'?.012:type==='ifv'?0:.016);
+ marks.push({x:pos.x,y:pos.y,radius:atom?atomic.range:radius});
  if(points||count||goal||pet){
   combo=now<streakUntil?min(8,combo+1):1;streakUntil=now+3.25;
   const gain=round(points*(1+.15*(combo-1)))+goal+(pet?.points||0);
   score+=gain;
-  if(score>best){best=score;try{localStorage.setItem('burst.best.v1',String(score))}catch{}}
-  const before=completed.size;completed.add(type==='missile'?'nuke':type);
+  recordBest()
+  const before=completed.size;completed.add(type==='missile'||piano||atom?'nuke':type);
   popScore(gain,combo,before<6&&completed.size===6);
   if(pet)ui.streak.textContent=pet.name+' 互动 +'+pet.points
  }
@@ -507,8 +678,15 @@ function tickActions(dt){
   }
   if(!charges.length&&now-calling.last>1.68)calling=null
  }
- tickAir();
- if(fireHeld&&mode!=='salvo'&&!inAir()&&mode!=='c4'&&now>=readyAt)action();
+ tickAir(dt);
+ pianos.advance(dt);
+ atomic.update();
+ pianoFX.update(dt);
+ if(fireHeld&&mode!=='salvo'&&mode!=='c4'){
+  if(inAir()){
+   if(rapidAir()&&airLoaded())action()
+  }else if(now>=readyAt)action()
+ }
  aimTurn=decay(aimTurn,0,3.9,dt);kick=decay(kick,0,8,dt);gunPitch=decay(gunPitch,pitch,4,dt);
  shake=decay(shake,0,6,dt);flash=decay(flash,0,5,dt);
  fx.update(dt);hydro.update(dt);updateDamage(dt);signs.update(dt)
@@ -580,7 +758,7 @@ function cockpit(){
   current=models[key];current.visible=true;root.add(current)
  }
  function update(){
-  root.visible=firstPerson&&!phone&&!busy()&&!plant?.mesh;
+  root.visible=firstPerson&&!phone&&!busy()&&!plant?.mesh&&!campusRun.active;
   if(!root.visible)return;
   const key=onFoot()?mode+skin:mode;
   if(models[key]!==current||!current)select(key);
@@ -620,7 +798,7 @@ function groundCamera(dt){
  const lookPitch=pitch;
  const facing=F(yaw,lookPitch),eye=player.clone();eye.z=camLift+1.8;
  const reach=mix(arm,4.5,zoom)*(camera.aspect<.87?1.44:1);
- const offset=right(yaw).multiplyScalar(reach*clamp(camera.aspect*.237,.104,.411));
+ const offset=right(yaw).multiplyScalar(campusRun.active?0:reach*clamp(camera.aspect*.237,.104,.411));
  offset.addScaledVector(F(yaw),-reach);
  offset.z=.057-clamp(lookPitch,-.83,.19)*reach*.94;
  liftForTerrain(eye,offset);
@@ -668,7 +846,7 @@ function groundCamera(dt){
   dest.z+=(24+min(20,4*max(0,calling.initial-1)))*scale;
   pos.lerp(dest,w);at.lerp(focus.clone().addScaledVector(Z,6.3),w)
  }
- return {pos,at,fov:57+kick*3-zoom*23-kneel*16}
+ return {pos,at,fov:57+kick*3-zoom*23-kneel*16+pianos.frame(pos,at)}
 }
 const boomRay=new T.Raycaster();
 function armorCamera(dt){
@@ -717,34 +895,42 @@ function armorCamera(dt){
 function flightCamera(){
  const forward=F(heading);
  const fov=62-zoom*15;
- const cone=Math.tan(fov*PI/360),tilt=.692-.48*planeLook;
- const distance=max(21.4,16/camera.aspect)*(.601/cone);
+ // Frame the landing behind the bomber without steering it or moving the target.
+ const wide=front.steady?0:atomic.follow()*(1-zoom);
+ const follow=front.steady?0:pianos.follow()*(1-zoom);
+ const cone=Math.tan(fov*PI/360),tilt=.692-.48*planeLook+.165*follow;
+ const distance=max(21.4,16/camera.aspect)*(.601/cone)*(1+.57*follow);
  const pos=jet.clone().addScaledVector(forward,-distance*cos(tilt));
  pos.z+=distance*sin(tilt);
+ if(wide){
+  pos.addScaledVector(forward,-93*wide);
+  pos.z+=68*wide
+ }
  const at=pos.clone().addScaledVector(forward,48);
- at.z-=48*Math.tan(tilt+Math.atan(.375*cone));
+ at.z-=48*mix(Math.tan(tilt+Math.atan((.375+.25*follow)*cone)),1.91,wide);
  targetBelow();
  return {pos,at,fov}
 }
 function renderGame(dt){
  const high=inAir();
  hero.root.visible=shade.visible=onFoot();
- hero.root.position.copy(player);hero.root.rotation.z=-yaw-aimTurn;
+ hero.root.position.copy(player);hero.root.rotation.z=campusRun.ride?-campusRun.heading:-yaw-aimTurn;
  shade.position.set(player.x,player.y,shelter.floor(player.x,player.y,player.z)+.045);
  if(onFoot()){
-  hero.animate(dt,hypot(velocity.x,velocity.y),grounded,calling||phone?'phone':plant?'plant':mode,gunPitch,kick,plant?.progress||0,zoom,{
+  hero.animate(dt,hypot(velocity.x,velocity.y),grounded,campusRun.active?'run':calling||phone?'phone':plant?'plant':mode,gunPitch,kick,plant?.progress||0,zoom,{
    forward:velocity.x*sin(yaw)+velocity.y*cos(yaw),side:velocity.x*cos(yaw)-velocity.y*sin(yaw),
    turn:dt?clamp(angle(yaw-lastYaw)/dt,-7,7):0,vz:velocity.z,handoff:plant?.mesh
   });
   if(plant?.mesh)hero.device.visible=false
  }else closeUp=0;
+ cycles.update(dt,campusRun.ride);
  lastYaw=yaw;armor.animate(dt,yaw,pitch);
  plane.root.visible=high;plane.root.position.copy(jet);
  plane.root.rotation.set(climb*.004,bank*.77,-heading,'ZXY');plane.animate(dt,throttle,airMode);
  const internal=firstPerson&&!busy();
  const {pos,at,fov}=internal?pilotView(dt):high?flightCamera():onWheels()?armorCamera(dt):groundCamera(dt);
  if(internal){hero.root.visible=plane.root.visible=shade.visible=false}
- if(shake>.002){
+ if(shake>.002&&!front.steady){
   const amount=internal?min(.045,shake*.36):min(.23,shake);
   pos.x+=amount*sin(91*now);pos.z+=amount*cos(68*now);at.y+=amount*sin(34*now)
  }
@@ -773,28 +959,32 @@ function renderGame(dt){
  elapsed.value=now;cull(focus,high);fx.illuminate(flash);
  renderer.render(scene,camera)
 }
-let last=0,frames=0,sampleTime=0,fps=0,fastWindows=0;
+let last=0,frames=0,sampleTime=0,fps=0,fastWindows=0,slowFrames=0;
 const fullQuality=quality;
 let smoothGraphics=false;
 function loop(ms){
- const dt=last?clamp((ms-last)/1000,0,.1):.016;last=ms;
- if(paused||document.hidden){sampleTime=frames=fastWindows=0;return}
+ const frameTime=last?max(0,(ms-last)/1000):.016,dt=min(frameTime,.1);last=ms;
+ if(penalty.active){if(!document.hidden)penalty.step(dt);return}
+ if(paused||document.hidden){sampleTime=frames=fastWindows=slowFrames=0;return}
  now+=dt;elapsed.value=now;
  const steps=Math.ceil(dt*90);
  for(let i=0;i<steps;i++)drive(dt/steps);
- tickActions(dt);renderGame(dt);paintUI();
+ campusRun.step(dt,frameTime);papers.step(dt);tickActions(dt);renderGame(dt);paintUI();
  const speed=abs(armor.active?.speed||0);
  sound.hum(!paused&&(inAir()||onWheels()),onWheels()?.13+min(.23,speed*.012):drop?.092:.18+throttle*.0024,
   onWheels()?(mode==='tank'?.56:.73)+min(.39,speed*.02):.84+throttle*.004);
+ if(!sampleTime){sampleTime=ms;slowFrames=frames=0;return}
  frames++;
- if(!sampleTime)sampleTime=ms;
+ if(dt>1/(coarse?28:45))slowFrames++;
  if(ms-sampleTime>1600){
-  fps=round(frames*1000/(ms-sampleTime));frames=0;sampleTime=ms;
+  fps=round(frames*1000/(ms-sampleTime));
+  const uneven=slowFrames>frames*.14;
+  frames=slowFrames=0;sampleTime=ms;
   // A sustained slowdown gets a quick response. Recover slowly to avoid
   // bouncing between two render sizes or counting time in the pause menu.
-  fastWindows=fps>=56?fastWindows+1:0;
+  fastWindows=fps>=56&&!uneven?fastWindows+1:0;
   const floor=smoothGraphics?.70:.80,ceiling=smoothGraphics?.86:fullQuality;
-  const target=fps<(coarse?35:44)?max(floor,quality-.15):
+  const target=fps<(coarse?35:52)||uneven?max(floor,quality-.15):
    fastWindows>=5?min(ceiling,quality+.1):quality;
   if(target!==quality){quality=target;fastWindows=0;resize()}
  }

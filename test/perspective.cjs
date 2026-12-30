@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const url=pathToFileURL(path.resolve(process.env.TEST_HTML||path.join(__dirname,'../又见沈工大.html'))).href;
@@ -10,7 +11,7 @@ async function exercise(browser,mobile){
   viewport:mobile?{width:750,height:364}:{width:1280,height:720}});
  p.on('pageerror',e=>errors.push(e.message.slice(0,200)));
  try{
-  await p.goto(url);await p.waitForSelector('#hud',{timeout:60000});
+  await p.goto(url);await enterGame(p,60000);
   await p.evaluate(()=>{renderer.setAnimationLoop(null);window.present=()=>{renderGame(.03);paintUI()};present()});
   assert.equal(await p.evaluate(()=>firstPerson),false);
   const button=p.locator('#perspective');

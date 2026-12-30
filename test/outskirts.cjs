@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // node test/outskirts.cjs after packing the game. The only fixture is the player start pose.
 const {chromium}=require('playwright');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -19,7 +20,7 @@ const report={results:[],errors:[]};
   page.on('response',r=>{if(r.status()>=400)error(r.status()+' '+r.url().slice(0,100))});
   await page.clock.install();
   await page.goto(file);
-  await page.waitForSelector('#hud',{timeout:60000});
+  await enterGame(page,60000);
   await page.mouse.click(550,330);
   await page.waitForFunction(()=>locked||relativeFallback);
   await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+2500)));

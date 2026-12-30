@@ -76,8 +76,18 @@ def build(tmp):
         *sorted(classes.rglob("*.class")))
     resources = tmp / "resources.zip"
     raw, aligned, signed = (tmp / (name + ".apk") for name in ("raw", "aligned", "signed"))
-    run(aapt, "compile", "--dir", HERE / "res", "-o", resources)
-    run(aapt, "link", "-I", android, "--manifest", HERE / "AndroidManifest.xml",
+    # Windows aapt2 can fail to open resources through a non-ASCII checkout
+    # or SDK path. Stage only its inputs beside the temporary build products.
+    bundle, platform = HERE, android
+    if os.name == "nt" and not str(HERE).isascii():
+        bundle = tmp
+        shutil.copytree(HERE / "res", tmp / "res")
+        shutil.copyfile(HERE / "AndroidManifest.xml", tmp / "AndroidManifest.xml")
+    if os.name == "nt" and not str(android).isascii():
+        platform = tmp / "android.jar"
+        shutil.copyfile(android, platform)
+    run(aapt, "compile", "--dir", bundle / "res", "-o", resources)
+    run(aapt, "link", "-I", platform, "--manifest", bundle / "AndroidManifest.xml",
         "-o", raw, resources)
     with zipfile.ZipFile(raw, "a") as apk:
         apk.write(dex / "classes.dex", "classes.dex")

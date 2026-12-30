@@ -36,7 +36,13 @@ const cores=(()=>{
   }
   return false;
  }
- bool lost(vec3 p,vec4 state,float t){
+ bool lost(vec3 p,vec4 state,float t,float owner){
+  if(state.a>0.){
+   ivec2 sub=ivec2(floor(p.xy*vec2(.4,-.4)))&ivec2(1);
+   int k=int(state.a-.5)+sub.x+2*sub.y;
+   vec4 cut=texelFetch(cavities,ivec2(k%256,k/256),0);
+   if(cut.y>0.&&(owner>65534.5||abs(owner-cut.z)<.5)&&p.z>=cut.x&&t>=cut.y+.019*max(0.,p.z-cut.x))return true;
+  }
   if(state.r<=0.)return false;
   vec3 q=fracture(p);
   // Cohesive patches separate along cracked edges rather than fading pixels.
@@ -60,23 +66,25 @@ const cores=(()=>{
  function bind(s){s.uniforms.cavities=cavity}
  rubble.onBeforeCompile=s=>{
   bind(s);s.uniforms.breaks={value:wreckMap};s.uniforms.volumeMap={value:density};s.uniforms.soffits={value:soffits};s.uniforms.simClock=elapsed;
-  s.vertexShader='varying vec3 loc;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nloc=position;');
-  s.fragmentShader='varying vec3 loc; uniform highp sampler2D breaks,volumeMap,soffits; uniform float simClock;\n'+shader+s.fragmentShader.replace('#include <clipping_planes_fragment>',`
+  s.vertexShader='attribute float rim; varying float backing; varying vec3 loc;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nloc=position;backing=rim;');
+  s.fragmentShader='varying float backing; varying vec3 loc; uniform highp sampler2D breaks,volumeMap,soffits; uniform float simClock;\n'+shader+s.fragmentShader.replace('#include <clipping_planes_fragment>',`
    #include <clipping_planes_fragment>
    ivec2 uv=ivec2(floor(loc.xy*vec2(2.,-2.)+400.));
    float top=texelFetch(volumeMap,uv,0).r*63.75;
-   if(top<.5||loc.z>top-.23||loc.z<(loc.y< -805.?-1.6:.19))discard;
+   if(loc.z<(loc.y< -805.?-1.6:.19))discard;
    int spanMask=int(texelFetch(soffits,ivec2(uv.x>>3,uv.y),0).r*255.+.5);
-   if((spanMask&(1<<(uv.x&7)))!=0&&loc.z<top-3.53)discard;
+   if(backing<0.&&(top<.5||loc.z>=top-.23||((spanMask&(1<<(uv.x&7)))!=0&&loc.z<top-3.53)))discard;
    int id=address(loc.xy);
    vec4 state=texelFetch(breaks,ivec2(id%256,id/256),0);
-   if(lost(loc,state,simClock)||hollow(loc,state,-1.))discard;
+   if(lost(loc,state,simClock,65535.)||hollow(loc,state,-1.))discard;
   `).replace('#include <color_fragment>',`
    #include <color_fragment>
    float pix=length(fwidth(loc));
-   float grain=fract(dot(floor(loc*14.),vec3(.561,.754,.324)));
-   float chips=fract(sin(dot(floor(loc*6.),vec3(.723,3.91,7.26)))*78.13);
-   diffuseColor.rgb*=.79+(.53*(grain-.5)+.33*(chips-.5))*(1.-smoothstep(.03,.18,pix));
+   vec3 seed=fract(floor(loc*36.)*vec3(.1031,.103,.0973));
+   seed+=dot(seed,seed.yzx+33.33);
+   float grain=fract((seed.x+seed.y)*seed.z);
+   float chips=fract(sin(dot(floor(loc*9.),vec3(.723,3.91,7.26)))*78.13);
+   diffuseColor.rgb*=.79+(.34*(grain-.5)+.21*(chips-.5))*(1.-smoothstep(.02,.12,pix));
    float seam=fract(loc.z*.269+.012*chips);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.41,.405,.39),.46*smoothstep(.895,.975,seam));
    diffuseColor.rgb*=.7+.3*smoothstep(0.,.32,scarEdge);
@@ -135,32 +143,45 @@ const cores=(()=>{
    l.site.units.push(lot);lots.set(id,lot)
   }
   for(const site of sites.values())site.left=site.full;
-  density.needsUpdate=soffits.needsUpdate=true;cavity.value.needsUpdate=true
+  density.needsUpdate=soffits.needsUpdate=true;uploadAll(cavity.value)
+ }
+ function allocate(count){
+  const offset=next;next+=count;
+  if(next>capacity*256){
+   const old=cavity.value;
+   capacity*=2;
+   const data=new Float32Array(256*capacity*4);data.set(old.image.data);
+   cavity.value=new T.DataTexture(data,256,capacity,T.RGBAFormat,T.FloatType);uploadAll(cavity.value);old.dispose()
+  }
+  return offset
  }
  function addCut(id,cut){
   let a=holes.get(id);
   if(!a){a=[];holes.set(id,a)}
+  let first=a.length;
   a.push(cut);
   if(!a.alloc||a.length>a.alloc){
-   a.alloc=(a.alloc||4)*2;a.offset=next;next+=a.alloc;
-   if(next>capacity*256){
-    const old=cavity.value;
-    capacity*=2;
-    const data=new Float32Array(256*capacity*4);data.set(old.image.data);
-    cavity.value=new T.DataTexture(data,256,capacity,T.RGBAFormat,T.FloatType);old.dispose()
-   }
+   a.alloc=(a.alloc||4)*2;a.offset=allocate(a.alloc);first=0
   }
   const data=cavity.value.image.data;
-  for(let k=0;k<a.length;k++){
+  for(let k=first;k<a.length;k++){
    const pos=a[k].center,i=4*(a.offset+k);
    data[i]=pos.x;data[i+1]=pos.y;data[i+2]=pos.z;data[i+3]=a[k].r
   }
-  fallen[id*4+1]=a.offset;fallen[id*4+2]=a.length
+  fallen[id*4+1]=a.offset;fallen[id*4+2]=a.length;
+  dirtyCells(cavity.value,a.offset+first,a.length-first);dirtyCells(wreckMap,id)
  }
- function inside(p){
+ function inside(p,hit){
   const i=Math.floor(400+p.x*2),j=Math.floor(400-p.y*2);
   const top=volumes[i+j*3180];
-  if(!top||p.z<(p.y< -805?-1.6:.19)||p.z>=top/4-.23||isGone(cellAt(p.x,p.y),p.z))return false;
+  if(p.z<(p.y< -805?-1.6:.19)||isGone(cellAt(p.x,p.y),p.z)||detached(p.x,p.y,p.z))return false;
+  if(hit){
+   // Interpolate the same signed distances as the cut shader, even on
+   // diagonal walls which cross several cells of the coarse survey.
+   const {face:f,barycoord:b,object}=hit,rim=object.geometry.attributes.rim.array;
+   if(b.x*rim[f.a]+b.y*rim[f.b]+b.z*rim[f.c]>=0)return true
+  }
+  if(!top||p.z>=top/4-.23)return false;
   return !(open[j*398+(i>>3)]&(1<<(i&7)))||p.z>=top/4-3.53
  }
  const temp=new V();
@@ -173,7 +194,14 @@ const cores=(()=>{
   if(inside(temp.set(x,y,z)))return true;
   return solidAt(x,y)
  }
- function removed(x,y,z){
+ function detached(x,y,z,owner){
+  const offset=fallen[4*cellAt(x,y)+3];
+  if(!offset)return false;
+  const i=4*(offset-1+(Math.floor(x*.4)&1)+2*(Math.floor(-y*.4)&1)),map=cavity.value.image.data;
+  return map[i+1]>0&&(owner===65535||owner===undefined||owner===map[i+2])&&z>=map[i]&&now>=map[i+1]+.019*(z-map[i])
+ }
+ function removed(x,y,z,owner){
+  if(detached(x,y,z,owner))return true;
   const arr=holes.get(cellAt(x,y));if(!arr)return false;
   warpPoint(temp.set(x,y,z));
   return arr.some(c=>temp.distanceToSquared(c.center)<c.r*c.r)
@@ -190,30 +218,136 @@ const cores=(()=>{
  function shell(r){
   if(!shells.has(r)){
    const g=new T.IcosahedronGeometry(r*1.034+.045,clamp(Math.ceil(3*r),5,26));
-   shells.set(r,g.attributes.position)
+   // Preserve the non-indexed faces needed for flat shading and picking,
+   // but evaluate each shared point only once when fitting the backing.
+   const p=g.attributes.position,shared=new Uint32Array(p.count),index=new Map();
+   const extent=Math.ceil(r*1.034+.45),side=extent+1,bins=[];
+   for(let i=0;i<p.count;i++){
+    const id=round(p.getX(i)*1000)+65536*(round(p.getY(i)*1000)+65536*round(p.getZ(i)*1000));
+    if(!index.has(id)){
+     index.set(id,i);
+     const col=Math.floor((p.getX(i)+extent)/2),row=Math.floor((p.getY(i)+extent)/2);
+     (bins[col+side*row]??=[]).push(i)
+    }
+    shared[i]=index.get(id)
+   }
+   shells.set(r,{p,shared,extent,side,bins,unique:Uint32Array.from(index.values())})
   }
   return shells.get(r)
  }
- function cap(cut,color,sitesHit){
+ // Only large, vertical facade triangles can back the edge of a hole.
+ // Their geometry is immutable. Filter once per building and keep the
+ // original offsets in draw order. The support test is still per impact.
+ const facades=new WeakMap();
+ function facade(site){
+  if(facades.has(site))return facades.get(site);
+  const panels=[],a=new V(),b=new V(),c=new V();
+  for(const [geo,offsets] of debris.panels(site.index)||[]){
+   const pos=geo.attributes.position.array,kind=geo.attributes.kind.array,faces=[];
+   for(const f of offsets){
+    if(kind[f/3]!==10&&kind[f/3]!==0)continue;
+    a.fromArray(pos,f);b.fromArray(pos,f+3);c.fromArray(pos,f+6);
+    b.sub(a).cross(c.sub(a));
+    if(b.lengthSq()>=4&&abs(b.normalize().z)<=.02)faces.push(f)
+   }
+   if(faces.length)panels.push({pos,faces})
+  }
+  facades.set(site,panels);return panels
+ }
+ // The survey is inset behind the exterior brick and glass. Extrude the
+ // nearby facade triangles inwards to close this gap on the bowl itself.
+ // This adds no new draw calls or permanent collision walls.
+ function lining(p,cut,owners,{shared,extent,side,bins}){
+  const rim=new Float32Array(p.count).fill(-.4),v=p.array;
+  const a=new V(),b=new V(),c=new V(),n=new V(),u=new V(),w=new V(),t=new V();
+  const {center:o,r}=cut,reach=r*1.034+.48,depth=1.9;
+  for(const site of owners)for(const {pos,faces} of facade(site)){
+   for(const f of faces){
+    a.fromArray(pos,f);b.fromArray(pos,f+3);c.fromArray(pos,f+6);
+    const z0=min(a.z,b.z,c.z)-.12,z1=max(a.z,b.z,c.z)+.12;
+    if(z0>o.z+reach||z1<o.z-reach||max(a.x,b.x,c.x)<o.x-reach-depth||min(a.x,b.x,c.x)>o.x+reach+depth||
+       max(a.y,b.y,c.y)<o.y-reach-depth||min(a.y,b.y,c.y)>o.y+reach+depth)continue;
+    n.crossVectors(u.subVectors(b,a),w.subVectors(c,a)).normalize();
+    const h=a.dot(n);
+    if(h-o.dot(n)<-reach||h-o.dot(n)>reach+depth)continue;
+    // Skip the backs of inset wall panels and freestanding trim.
+    t.copy(a).add(b).add(c).multiplyScalar(1/3).addScaledVector(n,-depth);
+    if(!inside(t))continue;
+    u.crossVectors(n,u).normalize();w.crossVectors(w,n).normalize();
+    t.subVectors(c,b).cross(n).negate().normalize();
+    const du=a.dot(u)-.12,dw=a.dot(w)-.12,dt=b.dot(t)-.12;
+    // Cache two-metre bins per projectile size. Pad by the fracture warp
+    // and interpolation band, then examine only bins crossing this panel.
+    const x0=max(0,Math.floor(.5*(min(a.x,b.x,c.x)-o.x+extent-max(0,n.x*depth)-1)));
+    const x1=min(side-1,Math.floor(.5*(max(a.x,b.x,c.x)-o.x+extent-min(0,n.x*depth)+1)));
+    const y0=max(0,Math.floor(.5*(min(a.y,b.y,c.y)-o.y+extent-max(0,n.y*depth)-1)));
+    const y1=min(side-1,Math.floor(.5*(max(a.y,b.y,c.y)-o.y+extent-min(0,n.y*depth)+1)));
+    for(let row=y0;row<=y1;row++)for(let col=x0;col<=x1;col++){
+     const bin=bins[col+side*row];if(!bin)continue;
+     for(let j=0;j<bin.length;j++){
+      const k=bin[j],i=k*3;
+      const x=v[i],y=v[i+1],z=v[i+2];
+      if(z<z0-.4||z>z1+.4)continue;
+      const d=h-x*n.x-y*n.y-z*n.z;
+      if(d<rim[k]||d>depth-rim[k])continue;
+      const dist=min(d,depth-d,x*u.x+y*u.y+z*u.z-du,x*w.x+y*w.y+z*w.z-dw,x*t.x+y*t.y+z*t.z-dt);
+      if(dist>rim[k])rim[k]=dist
+     }
+    }
+   }
+  }
+  for(let i=0;i<rim.length;i++)rim[i]=rim[shared[i]];
+  return new T.BufferAttribute(rim,1)
+ }
+ // Each triangle is independent. Normalize once per face, including the
+ // Float32 rounding of Three's intermediate normal, then copy to its corners.
+ function flatNormals(p){
+  const out=new Float32Array(p.length);
+  for(let i=0;i<p.length;i+=9){
+   const ux=p[i+6]-p[i+3],uy=p[i+7]-p[i+4],uz=p[i+8]-p[i+5];
+   const vx=p[i]-p[i+3],vy=p[i+1]-p[i+4],vz=p[i+2]-p[i+5];
+   const x=Math.fround(uy*vz-uz*vy),y=Math.fround(uz*vx-ux*vz),z=Math.fround(ux*vy-uy*vx);
+   const scale=1/(Math.sqrt(x*x+y*y+z*z)||1);
+   out[i]=out[i+3]=out[i+6]=x*scale;
+   out[i+1]=out[i+4]=out[i+7]=y*scale;
+   out[i+2]=out[i+5]=out[i+8]=z*scale
+  }
+  return new T.BufferAttribute(out,3)
+ }
+ function makeCap(cut,color,sitesHit){
   // Inverse-warp the inside of an impact bowl. A small overlap prevents
-  // bright seams along shared cuts. Only material inside the survey renders.
+  // bright seams along shared cuts. Clip against both the survey and skin.
   // The same projectile always uses the same unwarped shell. Each cut
   // owns its transformed vertices, so it can be retired independently.
-  const g=new T.BufferGeometry(),p=shell(cut.r).clone();
+  const shape=shell(cut.r),g=new T.BufferGeometry(),p=shape.p.clone(),owners=Array.from(sitesHit);
   g.setAttribute('position',p);
   const v=new V(),rgb=new T.BufferAttribute(new Float32Array(p.count*3),3),tint=new T.Color();
   const color0=new T.Color(0x918f89).lerp(color,.12);
-  for(let i=0;i<p.count;i++){
+  const bounds=new T.Box3(),sphere=new T.Sphere();
+  for(const i of shape.unique){
    v.fromBufferAttribute(p,i).add(cut.center);warpPoint(v,true);
    p.setXYZ(i,v.x,v.y,v.z);
    tint.copy(color0).multiplyScalar(.78+.45*abs(sin(v.x*38+v.y*63+v.z*5)));
-   rgb.setXYZ(i,tint.r,tint.g,tint.b)
+   rgb.setXYZ(i,tint.r,tint.g,tint.b);
+   bounds.expandByPoint(v.fromBufferAttribute(p,i))
   }
-  g.setAttribute('color',rgb);g.computeVertexNormals();g.computeBoundingSphere();
+  bounds.getCenter(sphere.center);
+  let r2=0;
+  for(const i of shape.unique)r2=max(r2,sphere.center.distanceToSquared(v.fromBufferAttribute(p,i)));
+  sphere.radius=Math.sqrt(r2);g.boundingSphere=sphere;
+  const xyz=p.array,colors=rgb.array;
+  for(let i=0;i<p.count;i++){
+   const j=shape.shared[i];if(j===i)continue;
+   const dst=i*3,src=j*3;
+   xyz[dst]=xyz[src];xyz[dst+1]=xyz[src+1];xyz[dst+2]=xyz[src+2];
+   colors[dst]=colors[src];colors[dst+1]=colors[src+1];colors[dst+2]=colors[src+2]
+  }
+  g.setAttribute('rim',lining(p,cut,owners,shape));
+  g.setAttribute('color',rgb);g.setAttribute('normal',flatNormals(xyz));
   const m=new T.Mesh(g,rubble);m.userData.core=true;m.name='破口 · 断面';
   m.receiveShadow=true;m.matrixAutoUpdate=false;
-  m.userData.owners=Array.from(sitesHit);m.userData.cut=cut;
-  indexTile(m);scene.add(m);caps.push(m)
+  m.userData.owners=owners;m.userData.cut=cut;
+  indexTile(m);return m
  }
  // Retire both the draw call and the raycast, even for bowls originally
  // straddling two buildings. A neighbour keeps only its own surviving face.
@@ -243,6 +377,7 @@ const cores=(()=>{
   if(!l.rects)return 0;
   const {center:c,r}=cut,reach=r+.23,r2=r*r;
   let lost=0;
+  const grid=l.site.frame??=layout(l.site);
   for(const a of l.rects){
    const {x,y,w,d,h,layers,bottom}=a;
    const start=max(0,Math.floor(2*(c.z-reach-bottom*.01)));
@@ -252,6 +387,7 @@ const cores=(()=>{
     const px=x+.5*j,py=y-.5*i;
     if(abs(px-c.x)>reach||abs(py-c.y)>reach)continue;
     const col=(i*w+j)*layers,floor=a.clearance?.[i*w+j]||0;
+    let cutHere=false;
     for(let k=max(start,Math.floor(floor/50));k<stop;k++){
      const bit=1<<((col+k)&31),word=(col+k)>>>5;
      if(a.mask&&(a.mask[word]&bit))continue;
@@ -259,31 +395,203 @@ const cores=(()=>{
      temp.set(px,py,(bottom+lo+.5*dh)*.01);
      if(warpPoint(temp).distanceToSquared(c)>=r2)continue;
      a.mask??=new Uint32Array(Math.ceil(w*d*layers/32));
-     a.mask[word]|=bit;lost+=dh
+     a.mask[word]|=bit;lost+=dh;cutHere=true
     }
+    if(cutHere){const b=grid.get(bayId(px,py));b.touched=b.dirty=true}
    }
   }
   return lost
  }
+ // Reconstruct the load paths of damaged buildings only. A bay spans 5 x 5
+ // survey columns. Runs preserve half-metre vertical gaps, even halfway up
+ // a building. The original bridge-like overhangs never act as foundations.
+ const bayId=(x,y)=>Math.floor(x*.4)+2048*Math.floor(-y*.4);
+ function layout(site){
+  const grid=new Map();
+  for(const l of site.units)for(const a of l.rects||[]){
+   for(let i=0;i<a.d;i++)for(let j=0;j<a.w;j++){
+    const x=a.x+.5*j,y=a.y-.5*i,key=bayId(x,y);
+    let b=grid.get(key);
+    if(!b){
+     b={key,l,x:(Math.floor(x*.4)+.5)*2.5,y:-(Math.floor(-y*.4)+.5)*2.5,
+      cols:[],bottom:a.bottom/100,levels:0,base:0,runs:[],adj:[]};
+     grid.set(key,b)
+    }
+    const index=i*a.w+j,floor=a.clearance?.[index]||0;
+    b.cols.push({a,first:index*a.layers,floor});
+    b.levels=max(b.levels,a.layers);
+    if(!floor)b.base++
+   }
+  }
+  for(const b of grid.values()){
+   b.adj=[b.key-1,b.key+1,b.key-2048,b.key+2048].map(k=>grid.get(k)).filter(Boolean);
+   b.live=new Uint8Array(b.levels);
+   spans(b);b.ready=true
+  }
+  // Remember original attachments so an intact elevated walkway is not
+  // mistaken for a severed floor when another part of the site is hit.
+  const initial=loadPaths(grid);
+  for(const r of initial.queue)r.bay.anchored=true;
+  // The survey is inset. Cladding, projecting windows and eaves often land
+  // in the next bay with no column of their own. Bind these once, only to
+  // the nearest supports on this site, preferring shared edges over corners.
+  site.skin=[];
+  for(const l of site.units)for(const dx of [-1.25,1.25])for(const dy of [-1.25,1.25]){
+   const x=l.x+dx,y=l.y+dy,key=bayId(x,y);
+   if(grid.has(key))continue;
+   for(const offsets of [[1,-1,2048,-2048],[2047,-2047,2049,-2049],[2,-2,4096,-4096]]){
+    const anchors=offsets.map(d=>grid.get(key+d)).filter(Boolean);
+    if(!anchors.length)continue;
+    site.skin.push({x,y,l,key,anchors});break
+   }
+  }
+  return grid
+ }
+ function spans(b){
+  // Only re-scan the sample bits of bays affected by this new cut.
+  const {live,levels,runs,bottom}=b;
+  // The initial survey is mostly solid, uniform columns. A single fill
+  // has the same occupancy as counting every sample up to the roof.
+  if(!b.ready&&levels&&b.base===b.cols.length&&b.cols.every(c=>!c.a.mask&&c.a.layers===levels)){
+   live.fill(b.base);runs.push({bay:b,lo:bottom,hi:bottom+.5*levels,root:true});return
+  }
+  live.fill(0);runs.length=0;
+  for(const {a,first,floor} of b.cols){
+   const m=a.mask;
+   for(let k=Math.floor(floor/50);k<a.layers;k++){
+    if(!m||!(m[(first+k)>>>5]&(1<<((first+k)&31))))live[k]++
+   }
+  }
+  for(let k=0;k<levels;){
+   if(!live[k]){k++;continue}
+   const start=k;
+   while(k<levels&&live[k])k++;
+   runs.push({bay:b,lo:bottom+.5*start,hi:bottom+.5*k,root:start===0&&b.base>0})
+  }
+ }
+ function shed(b,z){
+  let loss=0;
+  for(const {a,first,floor} of b.cols){
+   const k0=max(Math.floor(floor/50),round((z-b.bottom)*2));
+   for(let k=k0;k<a.layers;k++){
+    const mask=a.mask??=new Uint32Array(Math.ceil(a.w*a.d*a.layers/32));
+    const w=(first+k)>>>5,bit=1<<((first+k)&31);
+    if(mask[w]&bit)continue;
+    mask[w]|=bit;
+    loss+=min(a.h,50*(k+1))-max(floor,50*k)
+   }
+  }
+  b.dirty=true;
+  return loss
+ }
+ function loadPaths(grid){
+  const queue=[];
+  let roots=0,columns=0;
+  for(const b of grid.values()){
+   if(!b.ready||b.dirty){spans(b);b.ready=true;b.dirty=false}
+   columns+=b.base;
+   for(const r of b.runs){
+    r.distance=r.root?0:Infinity;
+    if(r.root){queue.push(r);roots+=b.live[0]}
+   }
+  }
+  // Propagate loads across overlapping walls and floors. Short lintels
+  // may bridge a doorway. A distant column cannot hold an entire wing.
+  for(let i=0;i<queue.length;i++){
+   const r=queue[i];
+   for(const b of r.bay.adj)for(const t of b.runs){
+    if(t.distance<=r.distance+1||min(t.hi,r.hi)-max(t.lo,r.lo)<.24)continue;
+    if(r.distance>=3&&b.base)continue;
+    t.distance=r.distance+1;queue.push(t)
+   }
+  }
+  return {columns,roots,queue}
+ }
+ function checkSupport(site){
+  const grid=site.frame??=layout(site);
+  const {columns,roots}=loadPaths(grid);
+  if(!columns)return false;
+  if(!roots)return true;
+  const broken=new Map();
+  const region={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,
+   floor:(x,y)=>broken.get(bayId(x,y))?.cut};
+  function detach(b,z){
+   if(z>=(b.cut??Infinity))return;
+   b.cut=z;broken.set(b.key,b);
+   region.x0=min(region.x0,b.x-1.25);region.x1=max(region.x1,b.x+1.25);
+   region.y0=min(region.y0,b.y-1.25);region.y1=max(region.y1,b.y+1.25);
+   region.z0=min(region.z0,z)
+  }
+  let mass=0;
+  for(const b of grid.values()){
+   if(!b.anchored&&!b.touched)continue;
+   let supportedTop=b.bottom;
+   for(const r of b.runs){
+    if(r.distance!==Infinity){supportedTop=r.hi;continue}
+    mass+=shed(b,r.lo);
+    break
+   }
+   // A fully carved bay has no runs left to shed, but its facade must
+   // still fall. Start at the last support, not above the empty interval.
+   if(supportedTop<b.bottom+.5*b.levels)detach(b,supportedTop)
+  }
+  if(!broken.size)return false;
+  if((site.left-mass)*10<site.full*3)return true;
+  site.left-=mass;
+  for(const b of site.skin){
+   let top=-Infinity;
+   for(const a of b.anchors)top=max(top,a.cut??Infinity);
+   if(top<Infinity)detach(b,top)
+  }
+  debris.fracture(site,region);
+  // The fourth channel of the existing damage texture points to four
+  // small per-bay records. Geometry, shadows and picking share the cut.
+  const at=now+.055;
+  for(const b of broken.values()){
+   const z=b.cut,slot=b.l.id*4+3;
+   if(!fallen[slot]){
+    fallen[slot]=allocate(4)+1;
+    cavity.value.image.data.fill(0,(fallen[slot]-1)*4,(fallen[slot]+3)*4);
+    dirtyCells(wreckMap,b.l.id)
+   }
+   const off=(fallen[slot]-1+(Math.floor(b.x*.4)&1)+2*(Math.floor(-b.y*.4)&1))*4;
+   const data=cavity.value.image.data;
+   // A second cut lower down must not resurrect the discarded upper floors.
+   if(data[off+1]>0)data[off+1]=max(.001,data[off+1]-.019*(data[off]-z));
+   else data[off+1]=at;
+   data[off]=z;data[off+2]=siteSlot(site.index);
+   dirtyCells(cavity.value,fallen[slot]-1,4);
+   const h=b.l.top-z;
+   if(!b.anchors&&b.dirty&&h>.25)debris.release(b.l.id,b.x,b.y,.05,(Math.random()-.5)*2,(Math.random()-.5)*2,true,z,h)
+  }
+  return false
+ }
  const belowThreshold=site=>site.left*10<site.full*3;
- function fail(site,pos){
-  if(site.done||!belowThreshold(site))return 0;
+ function fail(site,pos,cause='integrity'){
+  if(site.done)return 0;
+  site.cause=cause;
   site.done=true;site.remainingAtCollapse=site.left;site.left=0;
-  if(site.campus)fallen[4*siteSlot(site.index)]=max(.001,now);
+  wallet.collapse(site);
+  if(site.campus){
+   fallen[4*siteSlot(site.index)]=max(.001,now);
+   dirtyCells(wreckMap,siteSlot(site.index))
+  }
   let end=now;
   for(const l of site.units){
-   const delay=hypot(l.x-pos.x,l.y-pos.y)*.016+.22*Math.random();
-   fallen[l.id*4]=max(.001,now+delay);
+   const delay=cause==='wave'?Math.random()*.18:hypot(l.x-pos.x,l.y-pos.y)*.016+.22*Math.random();
+   fallen[l.id*4]=max(.001,now+delay);dirtyCells(wreckMap,l.id);
    if(!l.fringe)tasks.push({l,t:now+delay});
    end=max(end,now+delay+.019*l.top+.14)
   }
   site.fellAt=end;retire.push(end);
-  debris.fracture(site);
-  queue.push({name:site.name,at:end});
+  // Area events already emit per-lot masonry through the bounded task queue.
+  // Avoid subdividing several entire meshes on the impact frame.
+  if(cause!=='wave')debris.fracture(site);
+  queue.push({name:site.name,at:end,wave:cause==='wave'});
   return site.units.length
  }
  function strike(pos,type,radius,normal,color,host){
-  const r={rpg:2.2,tank:3.55,salvo:3.95,ifv:1.15,c4:5.1,missile:5.8,nuke:12.1}[type];
+  const r={rpg:2.2,tank:3.55,salvo:3.95,ifv:1.15,c4:5.1,missile:5.8,nuke:12.1,piano:12.1,encore:8}[type];
   if(!(r>0))return 0;
   const center=warpPoint(pos.clone()),cut={center,r};
   const affected=new Map(),limit=Math.ceil((r+.8)/5);
@@ -303,13 +611,16 @@ const cores=(()=>{
    const lost=carve(l,cut);
    if(lost)affected.set(l.site,(affected.get(l.site)||0)+lost)
   }
-  cavity.value.needsUpdate=true;
-  if(visible&&affected.size){pruneCaps(cut);cap(cut,color,affected.keys())}
+  if(visible&&affected.size){
+   pruneCaps(cut);
+   const m=makeCap(cut,color,affected.keys());scene.add(m);caps.push(m)
+  }
   let n=0,largest=0;
   for(const [site,lost] of affected){
    site.left-=lost;site.hits++;n++;
    if(lost>largest){lastHit=site;largest=lost;showUntil=now+4}
-   n+=fail(site,pos)
+   if(belowThreshold(site))n+=fail(site,pos);
+   else if(checkSupport(site))n+=fail(site,pos,'support')
   }
   if(host&&!host.done){lastHit=host;showUntil=now+4}
   return n
@@ -347,24 +658,40 @@ const cores=(()=>{
    tasks[i]=tasks.at(-1);tasks.pop()
   }
   const el=$('#demolished');
+  // Every building is logged. Area rewards share one receipt and one banner.
+  for(let j=queue.length-1;j>=0;j--){
+   if(queue[j].wave&&now>=queue[j].at){history.push(queue[j].name);queue.splice(j,1)}
+  }
   if(now<until)return;
-  if(queue.length&&now>=queue[0].at){
-   const {name}=queue.shift();history.push(name);
-   el.textContent='你炸毁了「'+name+'」';
+  const ready=queue.findIndex(item=>!item.wave&&now>=item.at);
+  if(ready!==-1){
+   const [{name}]=queue.splice(ready,1);history.push(name);
+   el.textContent='「'+name+'」倒塌　+'+formatScore(wallet.reward)+' 金币';
    el.hidden=false;until=now+2.8;
    el.animate([{opacity:0,transform:'translate(-50%, -10px)'},{opacity:1,transform:'translate(-50%, 0)'}],{duration:220})
   }else el.hidden=true
  }
  function reset(){
-  for(const site of sites.values()){site.left=site.full;site.done=false;site.hits=site.fragments=0;site.remainingAtCollapse=null;site.fellAt=null}
+  for(const site of sites.values()){site.left=site.full;site.done=false;site.hits=site.fragments=0;site.remainingAtCollapse=null;site.fellAt=null;site.cause=null;site.frame=site.skin=null}
   aimed=lastHit=null;nextRead=0;history.length=0;
   for(const l of lots.values())if(l.rects)for(const a of l.rects)a.mask=null;
   for(const m of caps){scene.remove(m);m.geometry.dispose()}
   caps.length=tasks.length=queue.length=retire.length=next=until=0;holes.clear();$('#demolished').hidden=true;$('#demolished').textContent=''
  }
  function warmup(group,triangle){
-  shell(5.8);shell(12.1);
+  for(const radius of [1.15,2.2,3.55,3.95,5.1,5.8,8,12.1])shell(radius);
+  // Exercise geometry fitting and support traversal during loading.
+  // Keep the preview out of the scene and never register a hit or a cut.
+  for(const site of sites.values()){
+   if(!site.campus||site.units.length<100)continue;
+   const panel=facade(site)[0];if(!panel)continue;
+   site.frame??=layout(site);
+   const center=new V().fromArray(panel.pos,panel.faces[0]);
+   const preview=makeCap({center,r:3.95},new T.Color(0x918f89),[site]);
+   preview.geometry.dispose();break
+  }
   group.add(new T.Mesh(triangle,rubble))
  }
- return {warmup,shader,bind,init,update,reset,strike,meter,history,belowThreshold,lots,sites,inside,obstructed,removed,supported,missing,intersect}
+ function wave(site,pos){return fail(site,pos,'wave')}
+ return {warmup,shader,bind,init,update,reset,strike,wave,meter,history,belowThreshold,lots,sites,inside,obstructed,removed,supported,missing,intersect}
 })();

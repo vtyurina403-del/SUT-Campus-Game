@@ -11,7 +11,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "又见沈工大"
-VERSION = "1.0.1"
+VERSION = "1.1.10"
 FAMILY = uuid.UUID("ba53ef14-e131-46f8-b348-ecc66b11c141")
 msi = WinDLL("msi.dll")
 

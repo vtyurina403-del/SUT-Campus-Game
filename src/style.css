@@ -26,9 +26,26 @@ progress::-webkit-progress-value{background:var(--gold);border-radius:14px}
 #avatar{position:relative;width:72px;height:72px;border-radius:21px;background:linear-gradient(140deg,#61f6db,#1693a7);border:3px solid var(--ink);overflow:hidden;transform:skew(-6deg)}
 #portrait{position:absolute;height:164%;width:auto;top:-11%;transform:skew(6deg);filter:drop-shadow(1px 2px 0 #0b182a)}
 .scorebox{position:relative;padding:0 20px 0 6px;font-style:italic;font-weight:900}
-.scorebox small{font-size:12px;letter-spacing:2px;color:var(--gold)}
+.scorebox small{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;letter-spacing:.04em;color:#c9e4ed}
+.coin{display:flex;align-items:center;justify-content:center;gap:.26em;letter-spacing:0;color:#ffda6a;font:900 13px/1.06 Arial,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.coin::before{content:'';flex:none;width:1em;height:1em;border-radius:50%;background:radial-gradient(circle,#ffed97 19%,#ef9822 22% 43%,#ffcf3a 47% 64%,#ffec94 67%);box-shadow:0 .1em #b76612}
+#coinBalance.unlimited{font-size:21px;line-height:13px}
+#coinBalance.unlimited::before{font-size:13px}
+#coinBalance{padding:2px 5px;border-radius:6px;background:#06142596;transform-origin:right}
 #score{font:italic 1000 30px/1.06 Arial,sans-serif;letter-spacing:.5px;text-shadow:0 2px #020c1d}
-#mission{margin:7px 0 0 9px;background:#102336d9;display:flex;align-items:center;gap:3px;width:max-content;border-radius:9px;padding:4px 10px 4px 12px;font-size:13px}
+#mission{position:relative;margin:7px 0 0 9px;background:#102336d9;display:flex;align-items:center;gap:3px;width:max-content;border-radius:9px;padding:4px 10px 4px 12px;font-size:13px}
+#receipt{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-radius:inherit;background:#122c41;color:#fff5d9;white-space:nowrap}
+#receipt .coin{color:#ffb99b}
+#receipt.profit .coin{color:#60ffe0}
+#receipt strong{max-width:8em;overflow:hidden;text-overflow:ellipsis}
+#beatGuide{position:absolute;left:50%;top:64%;transform:translateX(-50%);text-align:center;background:#0c233bf0;color:#fff7da;pointer-events:none;white-space:nowrap;padding:6px 13px 10px;border-radius:10px;box-shadow:0 2px 4px #0d172d42;font-size:clamp(11px,1.5vw,14px);min-width:12em}
+#beatGuide div{height:6px;position:relative;margin-top:6px;border-radius:4px;background:linear-gradient(90deg,#698496 50%,#ffcd4d 50%)}
+#beatGuide i{width:4px;border-radius:3px;position:absolute;top:-3px;height:12px;box-shadow:0 0 0 1px #102238;transform:translateX(-50%);background:white}
+#beatGuide.ready{color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+#beatGuide.hit{color:#62ffe4}
+#beatGuide.hit div{background:#32e6ce}
+#hud #pianoDrop.beatReady,#hud #fire.beatReady{box-shadow:0 0 0 3px #ffce47,0 0 15px #ffc649a8}
+@media(max-height:460px){#beatGuide{top:59%;padding:3px 8px 6px}#beatGuide div{height:4px;margin-top:3px}#beatGuide i{height:10px}}
 #mission span{margin-right:5px}
 #mission svg{width:18px;height:18px;stroke:#9baebd;fill:#4a5a70}
 #mission svg.lit{fill:#ffd22e;stroke:#ff9905}
@@ -394,7 +411,13 @@ footer button{padding:11px 9px;background:#dfe9e8;border:2.5px solid var(--ink);
 #payload i{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#39eac7;transform-origin:left}
 #payload.heavy i{background:#ffa344}
 #hud:has(#payload:not([hidden])) #integrity{top:calc(var(--edge) + 98px)}
-#hud:has(#payload:not([hidden])) #prize{top:calc(var(--edge) + 96px)}
+@media(pointer:fine) and (orientation:landscape) and (min-width:961px) and (min-height:491px){
+ #prize.skyPrize{top:calc(var(--edge) + clamp(128px,12vw,176px) + 30px)}
+ #hud[data-travel=air] #demolished{top:max(17%,calc(var(--edge) + 96px))}
+}
+@media(pointer:fine){
+ #hud:has(#demolished:not([hidden])) #toast{top:28%}
+}
 #authorPane{font-size:14px;font-weight:500;line-height:1.7;user-select:text}
 #authorPane h3,#authorPane p,#authorPane h4{margin:0}
 .sender{display:flex;align-items:center;gap:17px;margin:13px 0 0;padding:16px;background:linear-gradient(114deg,#10344c,#102238);color:#fff6de;border-radius:13px}

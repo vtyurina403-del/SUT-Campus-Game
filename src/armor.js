@@ -326,7 +326,7 @@ function makeArmor(scene){
   car.clock=car.stuck=0;
   car.body.copy(car.pos);car.previous.copy(car.pos)
  }
- function findFree(car,origin,yaw,manual,avoid=null){
+ function findFree(car,origin,yaw,manual,avoid=null,clearAhead=0){
   const minimum=manual?2.4:0;
   for(const d of [0,1.25,2.4,3.5,4.5,6,8,10,13,17,22,27,33,40,50,65,80]){
    if(d<minimum||!manual&&d>17)continue;
@@ -336,6 +336,7 @@ function makeArmor(scene){
     const x=origin.x+sin(a)*d,y=origin.y+cos(a)*d;
     if(avoid&&hypot(x-avoid.x,y-avoid.y)<3.3)continue;
     if(solidAt(x,y)||contact(car,x,y,yaw,manual?.32:0))continue;
+    if(clearAhead&&contact(car,x+clearAhead*sin(yaw),y+clearAhead*cos(yaw),yaw))continue;
     position(car,x,y,yaw);return true
    }
   }
@@ -349,8 +350,11 @@ function makeArmor(scene){
   if(!car)return false;
   if(active===car)return true;
   const ref=active?active.pos:player;
-  if((!parked||car.pos.distanceTo(ref)>4.6||contact(car,car.pos.x,car.pos.y,car.yaw))&&
-     !findFree(car,ref,yaw,false))return false;
+  if(!parked||car.pos.distanceTo(ref)>4.6||contact(car,car.pos.x,car.pos.y,car.yaw)){
+   // A valid parking spot may have the bumper flush against a lamp.
+   // Prefer space to pull out, but still allow summoning in narrow places.
+   if(!findFree(car,ref,yaw,false,null,.6)&&!findFree(car,ref,yaw,false))return false
+  }
   if(active)active.speed=0;
   active=car;car.speed=car.steer=0;car.aim=car.yaw;car.elevation=.065;
   return true

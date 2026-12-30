@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const out=path.join(__dirname,'../checks/'+(process.env.FOLDER||'building-remnants'));fs.mkdirSync(out,{recursive:true});
 const report={errors:[]};
@@ -8,8 +9,8 @@ const report={errors:[]};
  try{
  p.on('pageerror',e=>report.errors.push(e.message.slice(0,500)));
  p.on('console',m=>{if(m.type()==='error')report.errors.push(m.text().slice(-500))});
- await p.goto(require('url').pathToFileURL(path.join(__dirname,'../'+(process.env.TEST_HTML||'爆米猫·校园大爆破.html'))).href);
- await p.waitForSelector('#hud',{timeout:35000});
+ await p.goto(require('url').pathToFileURL(path.resolve(__dirname,'..',process.env.TEST_HTML||'又见沈工大.html')).href);
+ await enterGame(p,35000);
  const snap=async name=>p.screenshot({path:path.join(out,name+'.jpg'),quality:89,timeout:45000});
  await p.evaluate(()=>{
   renderer.setAnimationLoop(null);

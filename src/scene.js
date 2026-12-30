@@ -5,7 +5,12 @@ const canvas=$('#screen'),atlas=new Image(),coarse=matchMedia('(pointer:coarse)'
 let renderer,camera,scene,sky,hemi,sun,worldMat,depthMat,worldMeshes=[],quality=coarse?1.24:1.1;
 let heights,flags;
 const waitFrame=()=>new Promise(r=>requestAnimationFrame(r));
-function fatal(e){$('#boot').hidden=false;$('#loading').textContent='加载失败，请用支持 WebGL 2 的新版浏览器打开。 '+String(e.message||e);console.error(e)}
+function fatal(e){
+ $('#boot').hidden=false;$('#progress').hidden=true;
+ $('#loading').textContent='校园加载失败。请检查图形加速是否开启，或更新浏览器和系统 WebView 后重试。';
+ $('#retryLoad').hidden=false;$('#retryLoad').onclick=()=>location.reload();
+ console.error(e)
+}
 async function unpack(id){
  const node=$('#'+id),base=node.textContent.trim();node.remove();
  let bytes;
@@ -14,14 +19,21 @@ async function unpack(id){
  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 function resize(){
- const limit=typeof smoothGraphics!=='undefined'&&smoothGraphics?1200000:2200000;
- const ratio=min(quality,Math.sqrt(limit/(innerWidth*innerHeight)));
+ // Scale relative to the real pixel budget. At 1440p and 4K, capping
+ // the ratio *after* adaptation used to cancel every downward step.
+ const limit=smoothGraphics?1200000:2200000;
+ const ceiling=smoothGraphics?.86:fullQuality;
+ const ratio=min(ceiling,Math.sqrt(limit/(innerWidth*innerHeight)))*(quality/ceiling);
  const size=renderer.getSize(new T.Vector2());
- // Keep high-DPI canvas allocation to one pass. A quality change may
- // already be capped at exactly the current resolution on a 4K display.
+ // Keep high-DPI canvas allocation to one pass.
  if(size.x!==innerWidth||size.y!==innerHeight||ratio!==renderer.getPixelRatio())
   renderer.setDrawingBufferSize(innerWidth,innerHeight,ratio);
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+}
+function paintCampus(s){
+  s.uniforms.hourGlow=nightGlow;s.uniforms.uTime=elapsed;
+  s.vertexShader='varying vec3 coords;varying float tag;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncoords=position;tag=kind;').replace('#include <project_vertex>', '#include <project_vertex>\n if(kind==4.||kind==40.) gl_Position.z-=min(.000015,gl_Position.w*0.00000048);');
+  s.fragmentShader='uniform float hourGlow;uniform float uTime; varying vec3 coords;varying float tag;\n'+FIELD_PAINT+s.fragmentShader.replace('#include <color_fragment>',MATERIAL);
 }
 function initWorld(){
  renderer=new T.WebGLRenderer({canvas,antialias:!coarse,powerPreference:'high-performance',alpha:false});
@@ -39,10 +51,7 @@ function initWorld(){
  sky=new T.Mesh(new T.SphereGeometry(1100,32,20),material);sky.renderOrder=1;sky.frustumCulled=false;scene.add(sky);
  worldMat=new T.MeshPhongMaterial({side:T.DoubleSide,vertexColors:true,flatShading:true,specular:0x090b0e,shininess:14});
  worldMat.onBeforeCompile=s=>{
-  applyDamage(s);scars.patch(s);
-  s.uniforms.hourGlow=nightGlow;s.uniforms.uTime=elapsed;
-  s.vertexShader='varying vec3 coords;varying float tag;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncoords=position;tag=kind;').replace('#include <project_vertex>', '#include <project_vertex>\n if(kind==4.||kind==40.) gl_Position.z-=min(.000015,gl_Position.w*0.00000048);');
-  s.fragmentShader='uniform float hourGlow;uniform float uTime; varying vec3 coords;varying float tag;\n'+FIELD_PAINT+s.fragmentShader.replace('#include <color_fragment>',MATERIAL);
+  applyDamage(s);scars.patch(s);paintCampus(s)
  };
  depthMat=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide});
  depthMat.onBeforeCompile=s=>{applyDamage(s);scars.patch(s)};
@@ -65,10 +74,10 @@ function trackSun(focus){
 let shadowAt=-Infinity,shadowMarks=-1,shadowHigh=false;
 function updateShadows(focus,high){
  const t=sun.target.position;
- // At reduced resolution reuse one shadow frame for slowly moving scenery.
- // Re-render immediately after an impact or changing flight mode.
- const period=high?.31:quality<=.9?.05:0;
- const fresh=!period||high!==shadowHigh||now<shadowAt||now-shadowAt>=period||shadowMarks!==marks.length||
+ // Cap near shadow work on high-refresh displays. A new impact, a large
+ // translation or a camera mode change still forces a fresh depth pass.
+ const period=high?.31:quality<=.9?.05:coarse?.031:1/36;
+ const fresh=high!==shadowHigh||now<shadowAt||now-shadowAt>=period||shadowMarks!==marks.length||
   (focus.x-t.x)**2+(focus.y-t.y)**2>(high?121:1);
  renderer.shadowMap.autoUpdate=fresh;
  if(!fresh)return;
@@ -150,12 +159,25 @@ function indexTile(mesh){
 // buildings. Keep their original meshes for collision and damage. Render
 // local index lists sharing the same attributes, so frustum and shadow
 // culling can reject distant walls without duplicating vertex buffers.
-const drawTiles=[];
+// Survey coordinates are already in world space. Freeze just this branch:
+// actors, fractured surfaces and moving debris still update normally.
+const drawTiles=[],staticCampus=new T.Group();
+staticCampus.matrixAutoUpdate=staticCampus.matrixWorldAutoUpdate=false;
+staticCampus.updateMatrixWorld=()=>{};
+let tileRanges,lastCullX,lastCullY,lastCullLevel;
+function prepareTiles(){
+ scene.add(staticCampus);
+ tileRanges=new Float64Array(drawTiles.length*5);
+ for(let i=0;i<drawTiles.length;i++){
+  const m=drawTiles[i],{center:c,radius}=m.geometry.boundingSphere,d=m.userData;
+  tileRanges.set([c.x,c.y,d.limit**2,min(d.limit,490+radius)**2,d.high**2],i*5)
+ }
+}
 function addDrawTile(mesh,limit){
  const r=mesh.geometry.boundingSphere.radius,type=mesh.userData.type;
  mesh.userData.limit=limit+r;
  mesh.userData.high=[920,500,130,245][type]+r;
- drawTiles.push(mesh);scene.add(mesh)
+ drawTiles.push(mesh);staticCampus.add(mesh)
 }
 function groupTile(mesh){
  const source=mesh.geometry,p=source.attributes.position.array;
@@ -230,17 +252,19 @@ function setupTiles(buf,owners){
   m.userData.type=type;
   worldMeshes.push(m);registerTile(m);groupTile(m)
  }
+ prepareTiles();
  if(offset!==owners.length)throw Error('立面编号与模型不一致');
  if(k!==src.length)throw Error('校园网格数据不完整')
 }
 function cull(o,high){
  // Only reduce sight distance for the broad city blocks hidden in the
  // ground fog. Keep the skyline in flight and the same nearby vegetation.
- const reduced=!high&&quality<=.9;
- for(const m of drawTiles){
-  const bound=m.geometry.boundingSphere,c=bound.center,dx=c.x-o.x,dy=c.y-o.y;
-  const range=high?m.userData.high:reduced?min(m.userData.limit,490+bound.radius):m.userData.limit;
-  m.visible=dx*dx+dy*dy<range*range
+ const level=high?4:quality<=.9?3:2,x=o.x,y=o.y;
+ if(lastCullX===x&&lastCullY===y&&lastCullLevel===level)return;
+ lastCullX=x;lastCullY=y;lastCullLevel=level;
+ for(let i=0,j=0;i<drawTiles.length;i++,j+=5){
+  const dx=tileRanges[j]-x,dy=tileRanges[j+1]-y;
+  drawTiles[i].visible=dx*dx+dy*dy<tileRanges[j+level]
  }
 }
 function shadowDisk(radius,width){
@@ -251,6 +275,7 @@ function shadowDisk(radius,width){
  scene.add(s);return s;
 }
 async function init(){
+ $('#arrival').src=$('#memoryPhoto img').src;
  await $('#authorPic').decode();
  initWorld();$('#progress').value=14;
  atlas.src='data:image/png;base64,'+$('#atlas').textContent.trim();$('#atlas').remove();await atlas.decode();
@@ -273,8 +298,8 @@ async function init(){
  triangle.setAttribute('color',new T.BufferAttribute(new Float32Array(12).fill(1),3));
  triangle.setAttribute('cutDepth',new T.BufferAttribute(new Float32Array(4),1));
  hydro.init();cores.warmup(samples,triangle);scars.warmup(samples,triangle);
- rigid.warmup(samples);fx.warmup(samples);debris.warmup(samples);
- samples.add(Toys.bomb(),Toys.rocket());
+ rigid.warmup(samples);fx.warmup(samples);pianoFX.warmup(samples);debris.warmup(samples);
+ samples.add(Toys.bomb(),Toys.rocket(),...GrandPiano.models.map(m=>GrandPiano.create(m.id)));
  // The sunlight frustum only covers the ground. Keep the samples in it
  // so the instanced depth pass is ready before the first crater.
  samples.position.copy(player).setZ(player.z+1);
@@ -301,7 +326,7 @@ async function init(){
  scars.clear();fx.clear();
  renderer.setViewport(0,0,innerWidth,innerHeight);
  renderGame(0);paintUI();await waitFrame();
- $('#progress').value=100;$('#boot').hidden=true;$('#hud').hidden=false;renderer.setAnimationLoop(loop)
+ $('#progress').value=100;$('#boot').hidden=true;front.open();renderer.setAnimationLoop(loop)
 }
 const SKY=`
 varying vec3 ray;uniform float night;

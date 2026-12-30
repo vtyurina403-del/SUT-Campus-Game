@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 // Run from the packed game with Playwright, e.g. node test/routes.cjs
 const {chromium}=require('playwright');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -20,7 +21,7 @@ const results=[],errors=[];
   page.on('requestfailed',r=>errors.push(r.url().slice(0,100)));
   page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url().slice(0,100))});
   await page.goto(file);
-  await page.waitForSelector('#hud',{timeout:60000});
+  await enterGame(page,60000);
   const key=k=>page.keyboard.press(k),down=k=>page.keyboard.down(k),up=k=>page.keyboard.up(k);
   const until=(test,arg)=>page.waitForFunction(test,arg,{timeout:30000});
   const read=()=>page.evaluate(()=>{

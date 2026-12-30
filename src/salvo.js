@@ -47,7 +47,7 @@ function makeSalvo(scene,car){
   for(let i=flights.length-1;i>=0;i--){
    const f=flights[i],{mesh,dir}=f;
    const step=min(f.reach,dt*147);if(step<=0)continue;
-   const hit=quest.pick(mesh.position,dir,step+.002);
+   const hit=quest.pick(mesh.position,dir,step+.002,.001);
    if(hit)mesh.position.copy(hit.point);else mesh.position.addScaledVector(dir,step);
    f.reach-=step;fx.trail(mesh.position,'salvo');
    if(hit)impact(hit,dir,'salvo');

@@ -1,4 +1,5 @@
 'use strict';
+const enterGame=require('./enter-game.js');
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const {spawn}=require('child_process'),os=require('os');
 const base=path.resolve(__dirname,'..'),out=path.join(base,'checks','journal');
@@ -13,7 +14,7 @@ const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('404'))errors.push(m.text().slice(-250))});
   await p.goto(link);
-  await p.waitForSelector('#hud',{timeout:45000});
+  await enterGame(p,45000);
   await p.evaluate(()=>{
    renderer.setAnimationLoop(null);
    window.step=t=>{while(t>1e-6){let dt=Math.min(t,1/30);now+=dt;elapsed.value=now;drive(dt);tickActions(dt);t-=dt}
@@ -47,7 +48,9 @@ const errors=[];
   await p.evaluate(()=>step(.15));
   await key('Tab');await p.click('#wallTab');
   assert.equal(await p.locator('.post').count(),2);
-  await p.click('#reset');await p.evaluate(()=>step(.01));assert(!await p.evaluate(()=>signs.nearWall(player)));
+  await p.click('#reset');
+  if(await p.isVisible('#confirmAction'))await p.click('#confirmAction');
+  await p.evaluate(()=>step(.01));assert(!await p.evaluate(()=>signs.nearWall(player)));
   await key('Tab');
   await p.click('#wallTab');assert.equal(await p.locator('.post').count(),2);
   assert(await p.evaluate(()=>[...document.querySelectorAll('#memoryPhoto img')].every(i=>i.naturalWidth>0)));
